@@ -1,0 +1,6 @@
+.git
+postgres_data
+*.log
+tmp
+dist
+build

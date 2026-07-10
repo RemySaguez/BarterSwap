@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: barterswap-db
+    environment:
+      POSTGRES_DB: barterswap
+      POSTGRES_USER: barterswap
+      POSTGRES_PASSWORD: barterswap
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U barterswap -d barterswap"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: barterswap-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: "postgres://barterswap:barterswap@db:5432/barterswap?sslmode=disable"
+    ports:
+      - "8080:8080"
+
+  go:
+    build:
+      context: .
+      target: build
+    profiles:
+      - tools
+    entrypoint: ["go"]
+    command: ["test", "./..."]
+
+volumes:
+  postgres_data:
