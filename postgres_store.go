@@ -17,17 +17,14 @@ type queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-// PostgresStore implémente Store avec database/sql et PostgreSQL.
 type PostgresStore struct {
 	db queryer
 }
 
-// NewPostgresStore construit le stockage PostgreSQL.
 func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
-// RunTx exécute une opération sérialisable et rejoue les conflits transitoires.
 func (s *PostgresStore) RunTx(ctx context.Context, fn func(Store) error) error {
 	db, ok := s.db.(*sql.DB)
 	if !ok {

@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// Statuts possibles d'un échange dans son cycle de vie.
 const (
 	StatusPending   = "pending"
 	StatusAccepted  = "accepted"
@@ -46,17 +45,14 @@ var validStatuses = map[string]bool{
 	StatusCompleted: true,
 }
 
-// BarterService porte toutes les validations et transitions métier.
 type BarterService struct {
 	store Store
 }
 
-// NewBarterService construit la couche métier avec son stockage.
 func NewBarterService(store Store) *BarterService {
 	return &BarterService{store: store}
 }
 
-// CreateUser crée un compte et lui attribue dix crédits de bienvenue.
 func (s *BarterService) CreateUser(ctx context.Context, user *User) (*User, error) {
 	if strings.TrimSpace(user.Pseudo) == "" {
 		return nil, badRequest("pseudo obligatoire")
@@ -77,7 +73,6 @@ func (s *BarterService) CreateUser(ctx context.Context, user *User) (*User, erro
 	return s.GetUser(ctx, user.ID)
 }
 
-// GetUser retourne un profil enrichi de ses compétences et de son solde.
 func (s *BarterService) GetUser(ctx context.Context, id int) (*User, error) {
 	user, err := s.store.GetUser(ctx, id)
 	if err != nil {
@@ -96,7 +91,6 @@ func (s *BarterService) GetUser(ctx context.Context, id int) (*User, error) {
 	return user, nil
 }
 
-// UpdateUser modifie un profil lorsque l'acteur en est propriétaire.
 func (s *BarterService) UpdateUser(ctx context.Context, actorID int, user *User) (*User, error) {
 	if actorID != user.ID {
 		return nil, forbidden("vous ne pouvez modifier que votre profil")
@@ -111,7 +105,6 @@ func (s *BarterService) UpdateUser(ctx context.Context, actorID int, user *User)
 	return s.GetUser(ctx, user.ID)
 }
 
-// ReplaceUserSkills remplace atomiquement toutes les compétences d'un profil.
 func (s *BarterService) ReplaceUserSkills(ctx context.Context, actorID int, userID int, skills []Skill) ([]Skill, error) {
 	if actorID != userID {
 		return nil, forbidden("vous ne pouvez modifier que vos compétences")
@@ -143,7 +136,6 @@ func (s *BarterService) ReplaceUserSkills(ctx context.Context, actorID int, user
 	return updated, wrapStoreError("lecture des compétences", err)
 }
 
-// ListServices retourne les annonces actives après validation des filtres.
 func (s *BarterService) ListServices(ctx context.Context, filters ServiceFilters) ([]ServiceOffer, error) {
 	filters.Categorie = strings.TrimSpace(filters.Categorie)
 	filters.Ville = strings.TrimSpace(filters.Ville)
@@ -155,13 +147,11 @@ func (s *BarterService) ListServices(ctx context.Context, filters ServiceFilters
 	return services, wrapStoreError("lecture des services", err)
 }
 
-// GetService retourne le détail d'une annonce.
 func (s *BarterService) GetService(ctx context.Context, serviceID int) (*ServiceOffer, error) {
 	service, err := s.store.GetService(ctx, serviceID)
 	return service, wrapStoreError("lecture du service", err)
 }
 
-// ListServiceReviews retourne les avis liés à une annonce existante.
 func (s *BarterService) ListServiceReviews(ctx context.Context, serviceID int) ([]Review, error) {
 	if _, err := s.store.GetService(ctx, serviceID); err != nil {
 		return nil, wrapStoreError("lecture du service", err)
@@ -170,7 +160,6 @@ func (s *BarterService) ListServiceReviews(ctx context.Context, serviceID int) (
 	return reviews, wrapStoreError("lecture des avis du service", err)
 }
 
-// CreateService publie une annonce liée à une compétence de son auteur.
 func (s *BarterService) CreateService(ctx context.Context, actorID int, service *ServiceOffer) (*ServiceOffer, error) {
 	service.ProviderID = actorID
 	if _, err := s.store.GetUser(ctx, actorID); err != nil {
@@ -193,7 +182,6 @@ func (s *BarterService) CreateService(ctx context.Context, actorID int, service 
 	return s.GetService(ctx, service.ID)
 }
 
-// UpdateService modifie une annonce non réservée appartenant à l'acteur.
 func (s *BarterService) UpdateService(ctx context.Context, actorID int, service *ServiceOffer) (*ServiceOffer, error) {
 	current, err := s.store.GetService(ctx, service.ID)
 	if err != nil {
@@ -226,7 +214,6 @@ func (s *BarterService) UpdateService(ctx context.Context, actorID int, service 
 	return s.GetService(ctx, service.ID)
 }
 
-// DeleteService désactive une annonce non réservée appartenant à l'acteur.
 func (s *BarterService) DeleteService(ctx context.Context, actorID int, serviceID int) error {
 	service, err := s.store.GetService(ctx, serviceID)
 	if err != nil {
@@ -245,7 +232,6 @@ func (s *BarterService) DeleteService(ctx context.Context, actorID int, serviceI
 	return wrapStoreError("suppression du service", s.store.DeleteService(ctx, serviceID))
 }
 
-// ListExchanges retourne les échanges envoyés ou reçus par un utilisateur.
 func (s *BarterService) ListExchanges(ctx context.Context, actorID int, status string) ([]Exchange, error) {
 	if _, err := s.store.GetUser(ctx, actorID); err != nil {
 		return nil, wrapStoreError("lecture de l'utilisateur", err)
@@ -258,7 +244,6 @@ func (s *BarterService) ListExchanges(ctx context.Context, actorID int, status s
 	return exchanges, wrapStoreError("lecture des échanges", err)
 }
 
-// GetExchange retourne un échange uniquement à l'un de ses participants.
 func (s *BarterService) GetExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	exchange, err := s.store.GetExchange(ctx, exchangeID)
 	if err != nil {
@@ -270,7 +255,6 @@ func (s *BarterService) GetExchange(ctx context.Context, actorID int, exchangeID
 	return exchange, nil
 }
 
-// CreateExchange crée une demande si le service et le solde le permettent.
 func (s *BarterService) CreateExchange(ctx context.Context, requesterID int, serviceID int) (*Exchange, error) {
 	var created *Exchange
 	err := s.store.RunTx(ctx, func(tx Store) error {
@@ -319,7 +303,6 @@ func (s *BarterService) CreateExchange(ctx context.Context, requesterID int, ser
 	return created, nil
 }
 
-// AcceptExchange accepte une demande et bloque les crédits du demandeur.
 func (s *BarterService) AcceptExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	if err := s.store.RunTx(ctx, func(tx Store) error {
 		ex, service, err := s.exchangeAndService(ctx, tx, exchangeID)
@@ -357,7 +340,6 @@ func (s *BarterService) AcceptExchange(ctx context.Context, actorID int, exchang
 	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
-// RejectExchange refuse une demande encore en attente.
 func (s *BarterService) RejectExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	if err := s.changeExchangeStatus(ctx, actorID, exchangeID, StatusPending, StatusRejected, true); err != nil {
 		return nil, wrapStoreError("refus de l'échange", err)
@@ -365,7 +347,6 @@ func (s *BarterService) RejectExchange(ctx context.Context, actorID int, exchang
 	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
-// CompleteExchange termine un échange accepté et crédite l'offreur.
 func (s *BarterService) CompleteExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	if err := s.store.RunTx(ctx, func(tx Store) error {
 		ex, service, err := s.exchangeAndService(ctx, tx, exchangeID)
@@ -393,7 +374,6 @@ func (s *BarterService) CompleteExchange(ctx context.Context, actorID int, excha
 	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
-// CancelExchange annule un échange et rembourse les crédits éventuellement bloqués.
 func (s *BarterService) CancelExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	if err := s.store.RunTx(ctx, func(tx Store) error {
 		ex, service, err := s.exchangeAndService(ctx, tx, exchangeID)
@@ -423,7 +403,6 @@ func (s *BarterService) CancelExchange(ctx context.Context, actorID int, exchang
 	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
-// CreateReview crée l'unique avis d'un participant sur un échange terminé.
 func (s *BarterService) CreateReview(ctx context.Context, actorID int, exchangeID int, review *Review) (*Review, error) {
 	if review.Note < 1 || review.Note > 5 {
 		return nil, badRequest("la note doit être comprise entre 1 et 5")
@@ -520,7 +499,6 @@ func wrapStoreError(operation string, err error) error {
 	return fmt.Errorf("%s: %w", operation, err)
 }
 
-// GetUserSkills retourne les compétences d'un utilisateur existant.
 func (s *BarterService) GetUserSkills(ctx context.Context, userID int) ([]Skill, error) {
 	if _, err := s.store.GetUser(ctx, userID); err != nil {
 		return nil, wrapStoreError("lecture de l'utilisateur", err)
@@ -529,7 +507,6 @@ func (s *BarterService) GetUserSkills(ctx context.Context, userID int) ([]Skill,
 	return skills, wrapStoreError("lecture des compétences", err)
 }
 
-// ListUserReviews retourne les avis reçus par un utilisateur existant.
 func (s *BarterService) ListUserReviews(ctx context.Context, userID int) ([]Review, error) {
 	if _, err := s.store.GetUser(ctx, userID); err != nil {
 		return nil, wrapStoreError("lecture de l'utilisateur", err)
@@ -538,7 +515,6 @@ func (s *BarterService) ListUserReviews(ctx context.Context, userID int) ([]Revi
 	return reviews, wrapStoreError("lecture des avis utilisateur", err)
 }
 
-// GetUserStats retourne les statistiques cohérentes d'un utilisateur.
 func (s *BarterService) GetUserStats(ctx context.Context, userID int) (*UserStats, error) {
 	stats, err := s.store.UserStats(ctx, userID)
 	return stats, wrapStoreError("calcul des statistiques", err)

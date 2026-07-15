@@ -12,12 +12,10 @@ import (
 	"time"
 )
 
-// API expose la couche métier via l'API REST standard net/http.
 type API struct {
 	service *BarterService
 }
 
-// NewAPI construit le routeur et sa chaîne de middlewares.
 func NewAPI(service *BarterService) http.Handler {
 	api := &API{service: service}
 	mux := http.NewServeMux()
