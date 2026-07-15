@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -10,10 +12,12 @@ import (
 	"time"
 )
 
+// API expose la couche métier via l'API REST standard net/http.
 type API struct {
 	service *BarterService
 }
 
+// NewAPI construit le routeur et sa chaîne de middlewares.
 func NewAPI(service *BarterService) http.Handler {
 	api := &API{service: service}
 	mux := http.NewServeMux()
@@ -23,7 +27,10 @@ func NewAPI(service *BarterService) http.Handler {
 	mux.HandleFunc("/api/services/", api.serviceByID)
 	mux.HandleFunc("/api/exchanges", api.exchanges)
 	mux.HandleFunc("/api/exchanges/", api.exchangeByID)
-	return recoverMiddleware(corsMiddleware(loggingMiddleware(mux)))
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, notFound("route introuvable"))
+	})
+	return recoverMiddleware(corsMiddleware(loggingMiddleware(authMiddleware(mux))))
 }
 
 func (api *API) users(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +39,7 @@ func (api *API) users(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodPost {
-		methodNotAllowed(w)
+		methodNotAllowed(w, http.MethodPost)
 		return
 	}
 	ctx, cancel := withTimeout(r.Context())
@@ -78,11 +85,7 @@ func (api *API) userByID(w http.ResponseWriter, r *http.Request) {
 		updated, err := api.service.UpdateUser(ctx, actorID, &user)
 		writeJSONOrError(w, http.StatusOK, updated, err)
 	case len(parts) == 2 && parts[1] == "skills" && r.Method == http.MethodGet:
-		if _, err := api.service.store.GetUser(ctx, id); err != nil {
-			writeError(w, err)
-			return
-		}
-		skills, err := api.service.store.GetUserSkills(ctx, id)
+		skills, err := api.service.GetUserSkills(ctx, id)
 		writeJSONOrError(w, http.StatusOK, skills, err)
 	case len(parts) == 2 && parts[1] == "skills" && r.Method == http.MethodPut:
 		actorID, err := requireUserID(r)
@@ -98,15 +101,17 @@ func (api *API) userByID(w http.ResponseWriter, r *http.Request) {
 		updated, err := api.service.ReplaceUserSkills(ctx, actorID, id, skills)
 		writeJSONOrError(w, http.StatusOK, updated, err)
 	case len(parts) == 2 && parts[1] == "reviews" && r.Method == http.MethodGet:
-		if _, err := api.service.store.GetUser(ctx, id); err != nil {
-			writeError(w, err)
-			return
-		}
-		reviews, err := api.service.store.ListReviewsForUser(ctx, id)
+		reviews, err := api.service.ListUserReviews(ctx, id)
 		writeJSONOrError(w, http.StatusOK, reviews, err)
 	case len(parts) == 2 && parts[1] == "stats" && r.Method == http.MethodGet:
-		stats, err := api.service.store.UserStats(ctx, id)
+		stats, err := api.service.GetUserStats(ctx, id)
 		writeJSONOrError(w, http.StatusOK, stats, err)
+	case len(parts) == 1:
+		methodNotAllowed(w, http.MethodGet, http.MethodPut)
+	case len(parts) == 2 && parts[1] == "skills":
+		methodNotAllowed(w, http.MethodGet, http.MethodPut)
+	case len(parts) == 2 && (parts[1] == "reviews" || parts[1] == "stats"):
+		methodNotAllowed(w, http.MethodGet)
 	default:
 		writeError(w, notFound("route introuvable"))
 	}
@@ -122,7 +127,7 @@ func (api *API) services(w http.ResponseWriter, r *http.Request) {
 			Ville:     r.URL.Query().Get("ville"),
 			Search:    r.URL.Query().Get("search"),
 		}
-		services, err := api.service.store.ListServices(ctx, filters)
+		services, err := api.service.ListServices(ctx, filters)
 		writeJSONOrError(w, http.StatusOK, services, err)
 	case http.MethodPost:
 		actorID, err := requireUserID(r)
@@ -138,7 +143,7 @@ func (api *API) services(w http.ResponseWriter, r *http.Request) {
 		created, err := api.service.CreateService(ctx, actorID, &service)
 		writeJSONOrError(w, http.StatusCreated, created, err)
 	default:
-		methodNotAllowed(w)
+		methodNotAllowed(w, http.MethodGet, http.MethodPost)
 	}
 }
 
@@ -157,7 +162,7 @@ func (api *API) serviceByID(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
-		service, err := api.service.store.GetService(ctx, id)
+		service, err := api.service.GetService(ctx, id)
 		writeJSONOrError(w, http.StatusOK, service, err)
 	case len(parts) == 1 && r.Method == http.MethodPut:
 		actorID, err := requireUserID(r)
@@ -181,12 +186,12 @@ func (api *API) serviceByID(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSONOrError(w, http.StatusOK, map[string]string{"status": "deleted"}, api.service.DeleteService(ctx, actorID, id))
 	case len(parts) == 2 && parts[1] == "reviews" && r.Method == http.MethodGet:
-		if _, err := api.service.store.GetService(ctx, id); err != nil {
-			writeError(w, err)
-			return
-		}
-		reviews, err := api.service.store.ListReviewsForService(ctx, id)
+		reviews, err := api.service.ListServiceReviews(ctx, id)
 		writeJSONOrError(w, http.StatusOK, reviews, err)
+	case len(parts) == 1:
+		methodNotAllowed(w, http.MethodGet, http.MethodPut, http.MethodDelete)
+	case len(parts) == 2 && parts[1] == "reviews":
+		methodNotAllowed(w, http.MethodGet)
 	default:
 		writeError(w, notFound("route introuvable"))
 	}
@@ -202,7 +207,7 @@ func (api *API) exchanges(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		exchanges, err := api.service.store.ListExchangesForUser(ctx, actorID, r.URL.Query().Get("status"))
+		exchanges, err := api.service.ListExchanges(ctx, actorID, r.URL.Query().Get("status"))
 		writeJSONOrError(w, http.StatusOK, exchanges, err)
 	case http.MethodPost:
 		var payload struct {
@@ -219,7 +224,7 @@ func (api *API) exchanges(w http.ResponseWriter, r *http.Request) {
 		exchange, err := api.service.CreateExchange(ctx, actorID, payload.ServiceID)
 		writeJSONOrError(w, http.StatusCreated, exchange, err)
 	default:
-		methodNotAllowed(w)
+		methodNotAllowed(w, http.MethodGet, http.MethodPost)
 	}
 }
 
@@ -238,9 +243,15 @@ func (api *API) exchangeByID(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
-		exchange, err := api.service.store.GetExchange(ctx, id)
+		actorID, err := requireUserID(r)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		exchange, err := api.service.GetExchange(ctx, actorID, id)
 		writeJSONOrError(w, http.StatusOK, exchange, err)
-	case len(parts) == 2 && r.Method == http.MethodPut:
+	case len(parts) == 2 && r.Method == http.MethodPut &&
+		(parts[1] == "accept" || parts[1] == "reject" || parts[1] == "complete" || parts[1] == "cancel"):
 		actorID, err := requireUserID(r)
 		if err != nil {
 			writeError(w, err)
@@ -256,9 +267,6 @@ func (api *API) exchangeByID(w http.ResponseWriter, r *http.Request) {
 			exchange, err = api.service.CompleteExchange(ctx, actorID, id)
 		case "cancel":
 			exchange, err = api.service.CancelExchange(ctx, actorID, id)
-		default:
-			writeError(w, notFound("route introuvable"))
-			return
 		}
 		writeJSONOrError(w, http.StatusOK, exchange, err)
 	case len(parts) == 2 && parts[1] == "review" && r.Method == http.MethodPost:
@@ -274,6 +282,12 @@ func (api *API) exchangeByID(w http.ResponseWriter, r *http.Request) {
 		}
 		created, err := api.service.CreateReview(ctx, actorID, id, &review)
 		writeJSONOrError(w, http.StatusCreated, created, err)
+	case len(parts) == 1:
+		methodNotAllowed(w, http.MethodGet)
+	case len(parts) == 2 && (parts[1] == "accept" || parts[1] == "reject" || parts[1] == "complete" || parts[1] == "cancel"):
+		methodNotAllowed(w, http.MethodPut)
+	case len(parts) == 2 && parts[1] == "review":
+		methodNotAllowed(w, http.MethodPost)
 	default:
 		writeError(w, notFound("route introuvable"))
 	}
@@ -287,12 +301,16 @@ func splitPath(path string, prefix string) []string {
 	return strings.Split(trimmed, "/")
 }
 
+type requestContextKey string
+
+const authenticatedUserIDKey requestContextKey = "authenticated-user-id"
+
 func requireUserID(r *http.Request) (int, error) {
-	raw := r.Header.Get("X-User-ID")
-	if raw == "" {
+	userID, ok := r.Context().Value(authenticatedUserIDKey).(int)
+	if !ok {
 		return 0, unauthorized("header X-User-ID obligatoire")
 	}
-	return atoi(raw, "header X-User-ID invalide")
+	return userID, nil
 }
 
 func atoi(raw string, msg string) (int, error) {
@@ -308,6 +326,9 @@ func decodeJSON(r *http.Request, dst any) error {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return badRequest("json invalide: %v", err)
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return badRequest("json invalide: un seul document est autorisé")
 	}
 	return nil
 }
@@ -339,19 +360,73 @@ func writeError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, ErrConflict):
 		status = http.StatusConflict
+	case errors.Is(err, context.DeadlineExceeded):
+		status = http.StatusGatewayTimeout
+	case errors.Is(err, context.Canceled):
+		status = http.StatusRequestTimeout
 	}
-	writeJSON(w, status, map[string]string{"error": err.Error()})
+	message := "erreur interne"
+	var appErr *AppError
+	if errors.As(err, &appErr) {
+		message = appErr.Error()
+	} else if status == http.StatusGatewayTimeout {
+		message = "délai de traitement dépassé"
+	} else if status == http.StatusRequestTimeout {
+		message = "requête annulée"
+	}
+	if status == http.StatusInternalServerError {
+		log.Printf("erreur interne: %+v", err)
+	}
+	writeJSON(w, status, map[string]string{"error": message})
 }
 
-func methodNotAllowed(w http.ResponseWriter) {
+func methodNotAllowed(w http.ResponseWriter, allowed ...string) {
+	if len(allowed) > 0 {
+		w.Header().Set("Allow", strings.Join(allowed, ", "))
+	}
 	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "méthode non autorisée"})
+}
+
+type statusResponseWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusResponseWriter) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusResponseWriter) Write(body []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(body)
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.RequestURI(), time.Since(start))
+		recorder := &statusResponseWriter{ResponseWriter: w}
+		next.ServeHTTP(recorder, r)
+		log.Printf("%s %s %d %s", r.Method, r.URL.RequestURI(), recorder.status, time.Since(start))
+	})
+}
+
+func authMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw := strings.TrimSpace(r.Header.Get("X-User-ID"))
+		if raw == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		userID, err := atoi(raw, "header X-User-ID invalide")
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		ctx := context.WithValue(r.Context(), authenticatedUserIDKey, userID)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

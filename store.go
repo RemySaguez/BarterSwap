@@ -2,6 +2,7 @@ package main
 
 import "context"
 
+// Store définit le contrat de persistance consommé par la logique métier.
 type Store interface {
 	RunTx(ctx context.Context, fn func(Store) error) error
 

@@ -234,18 +234,18 @@ func mustService(t *testing.T, svc *BarterService, ownerID int, credits int) *Se
 }
 
 type memoryStore struct {
-	nextUserID        int
-	nextServiceID     int
-	nextExchangeID    int
-	nextCreditTxID    int
-	nextReviewID      int
-	users             map[int]User
-	skills            map[int][]Skill
-	services          map[int]ServiceOffer
-	exchanges         map[int]Exchange
-	creditTxs         []CreditTransaction
-	reviews           map[int]Review
-	reviewByExchange  map[int]map[int]bool
+	nextUserID       int
+	nextServiceID    int
+	nextExchangeID   int
+	nextCreditTxID   int
+	nextReviewID     int
+	users            map[int]User
+	skills           map[int][]Skill
+	services         map[int]ServiceOffer
+	exchanges        map[int]Exchange
+	creditTxs        []CreditTransaction
+	reviews          map[int]Review
+	reviewByExchange map[int]map[int]bool
 }
 
 func newMemoryStore() *memoryStore {
@@ -303,7 +303,7 @@ func (m *memoryStore) ReplaceUserSkills(ctx context.Context, userID int, skills 
 }
 
 func (m *memoryStore) GetUserSkills(ctx context.Context, userID int) ([]Skill, error) {
-	return append([]Skill(nil), m.skills[userID]...), nil
+	return append([]Skill{}, m.skills[userID]...), nil
 }
 
 func (m *memoryStore) CreateService(ctx context.Context, service *ServiceOffer) error {
@@ -323,7 +323,7 @@ func (m *memoryStore) GetService(ctx context.Context, id int) (*ServiceOffer, er
 }
 
 func (m *memoryStore) ListServices(ctx context.Context, filters ServiceFilters) ([]ServiceOffer, error) {
-	var out []ServiceOffer
+	out := make([]ServiceOffer, 0)
 	for _, service := range m.services {
 		if !service.Actif {
 			continue
@@ -390,7 +390,7 @@ func (m *memoryStore) GetExchange(ctx context.Context, id int) (*Exchange, error
 }
 
 func (m *memoryStore) ListExchangesForUser(ctx context.Context, userID int, status string) ([]Exchange, error) {
-	var out []Exchange
+	out := make([]Exchange, 0)
 	for _, exchange := range m.exchanges {
 		if exchange.RequesterID != userID && exchange.OwnerID != userID {
 			continue
@@ -457,7 +457,7 @@ func (m *memoryStore) CreateReview(ctx context.Context, review *Review) error {
 }
 
 func (m *memoryStore) ListReviewsForUser(ctx context.Context, userID int) ([]Review, error) {
-	var out []Review
+	out := make([]Review, 0)
 	for _, review := range m.reviews {
 		if review.TargetID == userID {
 			out = append(out, review)
@@ -467,7 +467,7 @@ func (m *memoryStore) ListReviewsForUser(ctx context.Context, userID int) ([]Rev
 }
 
 func (m *memoryStore) ListReviewsForService(ctx context.Context, serviceID int) ([]Review, error) {
-	var out []Review
+	out := make([]Review, 0)
 	for _, review := range m.reviews {
 		exchange := m.exchanges[review.ExchangeID]
 		if exchange.ServiceID == serviceID {
@@ -511,10 +511,14 @@ func (m *memoryStore) UserStats(ctx context.Context, userID int) (*UserStats, er
 		if tx.UserID != userID {
 			continue
 		}
-		if tx.Montant > 0 {
+		exchange, hasExchange := m.exchanges[tx.ExchangeID]
+		if !hasExchange || exchange.Status != StatusCompleted {
+			continue
+		}
+		if tx.Type == "earn" && tx.Montant > 0 {
 			stats.TotalGagne += tx.Montant
 		}
-		if tx.Montant < 0 {
+		if tx.Type == "spend" && tx.Montant < 0 {
 			stats.TotalDepense += -tx.Montant
 		}
 	}

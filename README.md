@@ -1,6 +1,14 @@
-# BarterSwap
+# BarterSwap — API d'échange de compétences
 
 BarterSwap est une API REST en Go pour échanger des compétences entre particuliers avec un système de crédits-temps. Un compte reçoit 10 crédits de bienvenue, un service accepté bloque les crédits du demandeur, puis l'échange terminé crédite l'offreur.
+
+## Installation
+
+```bash
+git clone <url-du-depot>
+cd BarterSwap
+go mod tidy
+```
 
 ## Prérequis
 
@@ -12,6 +20,12 @@ BarterSwap est une API REST en Go pour échanger des compétences entre particul
 
 ```bash
 docker compose up --build
+```
+
+Si le port PostgreSQL `5432` est déjà occupé, choisissez-en un autre pour l'hôte :
+
+```bash
+POSTGRES_PORT=5433 docker compose up --build
 ```
 
 Cette commande lance :
@@ -84,6 +98,8 @@ X-User-ID: 1
 
 Catégories valides : `Informatique`, `Jardinage`, `Bricolage`, `Cuisine`, `Musique`, `Langues`, `Sport`, `Tutorat`, `Déménagement`, `Photographie`, `Animalier`, `Couture`, `Autre`.
 
+Niveaux valides : `débutant`, `intermédiaire`, `expert`. Une compétence ne peut apparaître qu'une fois dans un même remplacement.
+
 ## Exemples curl
 
 Une collection Postman complète est disponible dans `BarterSwap.postman_collection.json`.
@@ -149,6 +165,9 @@ curl -X POST http://localhost:8080/api/exchanges/1/review \
 - À l'annulation d'un échange accepté, les crédits sont remboursés au demandeur.
 - Un avis n'est possible que sur un échange `completed`.
 - Un utilisateur ne peut laisser qu'un seul avis par échange.
+- Seuls les participants peuvent consulter le détail d'un échange.
+- Une annonce réservée ne peut être ni modifiée ni supprimée.
+- `total_gagne` et `total_depense` ne comptent que les échanges terminés ; les crédits de bienvenue et les remboursements en sont exclus.
 
 ## Architecture
 
@@ -170,6 +189,7 @@ Avec Docker, sans installer Go localement :
 ```bash
 docker compose run --rm go test ./...
 docker compose run --rm go test -cover ./...
+docker compose run --rm go test -race ./...
 docker compose run --rm go vet ./...
 ```
 
@@ -178,7 +198,14 @@ En local :
 ```bash
 go test ./...
 go test -cover ./...
+go test -race ./...
 go vet ./...
 ```
 
 Les tests utilisent un stockage mémoire interne au fichier de test pour vérifier les règles métier sans dépendre d'une base PostgreSQL locale.
+
+Un test d'intégration PostgreSQL isolé dans son propre schéma est également disponible. Il s'active avec une base de test dédiée :
+
+```bash
+BARTERSWAP_TEST_DATABASE_URL='postgres://barterswap:barterswap@localhost:5432/barterswap?sslmode=disable' go test -run TestPostgresIntegration -v
+```
