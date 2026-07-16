@@ -27,6 +27,15 @@ func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
+// Ping vérifie que la connexion PostgreSQL est disponible.
+func (s *PostgresStore) Ping(ctx context.Context) error {
+	db, ok := s.db.(*sql.DB)
+	if !ok {
+		return nil
+	}
+	return db.PingContext(ctx)
+}
+
 func (s *PostgresStore) RunTx(ctx context.Context, fn func(Store) error) error {
 	db, ok := s.db.(*sql.DB)
 	if !ok {

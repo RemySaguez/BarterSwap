@@ -268,6 +268,10 @@ func (m *memoryStore) RunTx(ctx context.Context, fn func(Store) error) error {
 	return fn(m)
 }
 
+func (m *memoryStore) Ping(ctx context.Context) error {
+	return nil
+}
+
 func (m *memoryStore) CreateUser(ctx context.Context, user *User) error {
 	user.ID = m.nextUserID
 	m.nextUserID++

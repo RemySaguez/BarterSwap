@@ -34,4 +34,6 @@ type Store interface {
 	HasReviewByAuthor(ctx context.Context, exchangeID int, authorID int) (bool, error)
 
 	UserStats(ctx context.Context, userID int) (*UserStats, error)
+
+	Ping(ctx context.Context) error
 }

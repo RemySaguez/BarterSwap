@@ -547,3 +547,8 @@ func (s *BarterService) GetUserStats(ctx context.Context, userID int) (*UserStat
 	stats, err := s.store.UserStats(ctx, userID)
 	return stats, wrapStoreError("calcul des statistiques", err)
 }
+
+// Health vérifie que le stockage répond correctement.
+func (s *BarterService) Health(ctx context.Context) error {
+	return s.store.Ping(ctx)
+}
