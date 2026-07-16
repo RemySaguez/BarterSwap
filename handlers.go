@@ -12,10 +12,12 @@ import (
 	"time"
 )
 
+// API expose les routes HTTP de BarterSwap.
 type API struct {
 	service *BarterService
 }
 
+// NewAPI construit le routeur HTTP avec les middlewares de journalisation, CORS, auth et recovery.
 func NewAPI(service *BarterService) http.Handler {
 	api := &API{service: service}
 	mux := http.NewServeMux()

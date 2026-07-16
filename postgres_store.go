@@ -17,10 +17,12 @@ type queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
+// PostgresStore persiste les données BarterSwap dans PostgreSQL via database/sql.
 type PostgresStore struct {
 	db queryer
 }
 
+// NewPostgresStore crée un store PostgreSQL à partir d'une connexion database/sql.
 func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }

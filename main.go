@@ -1,3 +1,4 @@
+// Package main lance l'API REST BarterSwap et connecte le serveur HTTP à PostgreSQL.
 package main
 
 import (
