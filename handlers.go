@@ -28,6 +28,7 @@ func NewAPI(service *BarterService) http.Handler {
 	mux.HandleFunc("/api/exchanges", api.exchanges)
 	mux.HandleFunc("/api/exchanges/", api.exchangeByID)
 	mux.HandleFunc("/health", api.health)
+	registerDocsRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, notFound("route introuvable"))
 	})

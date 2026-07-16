@@ -23,6 +23,17 @@ func TestAPICompleteWorkflow(t *testing.T) {
 		t.Fatalf("health inattendu: %s", res.Body.String())
 	}
 
+	res = apiRequest(t, handler, http.MethodGet, "/docs", "", "")
+	assertStatus(t, res, http.StatusOK)
+	if !strings.Contains(res.Body.String(), "BarterSwap API") {
+		t.Fatalf("docs inattendus: %s", res.Body.String())
+	}
+	res = apiRequest(t, handler, http.MethodGet, "/openapi.yaml", "", "")
+	assertStatus(t, res, http.StatusOK)
+	if !strings.Contains(res.Body.String(), "openapi: 3.0.3") {
+		t.Fatalf("openapi inattendu: %s", res.Body.String())
+	}
+
 	owner := apiCreateUser(t, handler, "owner")
 	requester := apiCreateUser(t, handler, "requester")
 	outsider := apiCreateUser(t, handler, "outsider")
