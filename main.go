@@ -29,8 +29,16 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           api,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	log.Printf("BarterSwap écoute sur %s", addr)
-	log.Fatal(http.ListenAndServe(addr, api))
+	log.Fatal(server.ListenAndServe())
 }
 
 func pingWithRetry(db *sql.DB, attempts int, delay time.Duration) error {

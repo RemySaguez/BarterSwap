@@ -16,16 +16,16 @@ type Skill struct {
 }
 
 type ServiceOffer struct {
-	ID            int    `json:"id"`
-	ProviderID    int    `json:"provider_id"`
-	Titre         string `json:"titre"`
-	Description   string `json:"description,omitempty"`
-	Categorie     string `json:"categorie"`
-	DureeMinutes  int    `json:"duree_minutes"`
-	Credits       int    `json:"credits"`
-	Ville         string `json:"ville,omitempty"`
-	Actif         bool   `json:"actif"`
-	CreatedAt     string `json:"created_at"`
+	ID           int    `json:"id"`
+	ProviderID   int    `json:"provider_id"`
+	Titre        string `json:"titre"`
+	Description  string `json:"description,omitempty"`
+	Categorie    string `json:"categorie"`
+	DureeMinutes int    `json:"duree_minutes"`
+	Credits      int    `json:"credits"`
+	Ville        string `json:"ville,omitempty"`
+	Actif        bool   `json:"actif"`
+	CreatedAt    string `json:"created_at"`
 }
 
 type Service = ServiceOffer
@@ -60,7 +60,7 @@ type Review struct {
 }
 
 type UserStats struct {
-	UserID             int     `json:"user_id"`
+	UserID            int     `json:"user_id"`
 	ServicesActifs    int     `json:"services_actifs"`
 	EchangesCompletes int     `json:"echanges_completes"`
 	CreditBalance     int     `json:"credit_balance"`

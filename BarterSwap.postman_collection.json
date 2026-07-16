@@ -729,7 +729,13 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "X-User-ID",
+                "value": "{{bob_id}}",
+                "type": "text"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/api/exchanges/{{exchange_id}}",
               "host": [

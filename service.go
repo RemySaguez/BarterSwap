@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -15,19 +16,33 @@ const (
 )
 
 var validCategories = map[string]bool{
-	"Informatique":  true,
-	"Jardinage":     true,
-	"Bricolage":     true,
-	"Cuisine":       true,
-	"Musique":       true,
-	"Langues":       true,
-	"Sport":         true,
-	"Tutorat":       true,
+	"Informatique": true,
+	"Jardinage":    true,
+	"Bricolage":    true,
+	"Cuisine":      true,
+	"Musique":      true,
+	"Langues":      true,
+	"Sport":        true,
+	"Tutorat":      true,
 	"Déménagement": true,
 	"Photographie": true,
-	"Animalier":     true,
-	"Couture":       true,
-	"Autre":         true,
+	"Animalier":    true,
+	"Couture":      true,
+	"Autre":        true,
+}
+
+var validLevels = map[string]bool{
+	"débutant":      true,
+	"intermédiaire": true,
+	"expert":        true,
+}
+
+var validStatuses = map[string]bool{
+	StatusPending:   true,
+	StatusAccepted:  true,
+	StatusRejected:  true,
+	StatusCancelled: true,
+	StatusCompleted: true,
 }
 
 type BarterService struct {
@@ -53,7 +68,7 @@ func (s *BarterService) CreateUser(ctx context.Context, user *User) (*User, erro
 			Type:    "earn",
 		})
 	}); err != nil {
-		return nil, err
+		return nil, wrapStoreError("création de l'utilisateur", err)
 	}
 	return s.GetUser(ctx, user.ID)
 }
@@ -61,15 +76,15 @@ func (s *BarterService) CreateUser(ctx context.Context, user *User) (*User, erro
 func (s *BarterService) GetUser(ctx context.Context, id int) (*User, error) {
 	user, err := s.store.GetUser(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("lecture de l'utilisateur", err)
 	}
 	skills, err := s.store.GetUserSkills(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("lecture des compétences", err)
 	}
 	balance, err := s.store.CreditBalance(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("calcul du solde", err)
 	}
 	user.Skills = skills
 	user.CreditBalance = balance
@@ -85,7 +100,7 @@ func (s *BarterService) UpdateUser(ctx context.Context, actorID int, user *User)
 	}
 	user.Pseudo = strings.TrimSpace(user.Pseudo)
 	if err := s.store.UpdateUser(ctx, user); err != nil {
-		return nil, err
+		return nil, wrapStoreError("mise à jour de l'utilisateur", err)
 	}
 	return s.GetUser(ctx, user.ID)
 }
@@ -94,6 +109,7 @@ func (s *BarterService) ReplaceUserSkills(ctx context.Context, actorID int, user
 	if actorID != userID {
 		return nil, forbidden("vous ne pouvez modifier que vos compétences")
 	}
+	seen := make(map[string]bool, len(skills))
 	for i := range skills {
 		skills[i].Nom = strings.TrimSpace(skills[i].Nom)
 		skills[i].Niveau = strings.TrimSpace(skills[i].Niveau)
@@ -103,39 +119,83 @@ func (s *BarterService) ReplaceUserSkills(ctx context.Context, actorID int, user
 		if !validCategories[skills[i].Nom] {
 			return nil, badRequest("catégorie de compétence invalide: %s", skills[i].Nom)
 		}
+		if !validLevels[skills[i].Niveau] {
+			return nil, badRequest("niveau de compétence invalide: %s", skills[i].Niveau)
+		}
+		if seen[skills[i].Nom] {
+			return nil, badRequest("compétence dupliquée: %s", skills[i].Nom)
+		}
+		seen[skills[i].Nom] = true
 	}
-	if err := s.store.ReplaceUserSkills(ctx, userID, skills); err != nil {
-		return nil, err
+	if err := s.store.RunTx(ctx, func(tx Store) error {
+		return tx.ReplaceUserSkills(ctx, userID, skills)
+	}); err != nil {
+		return nil, wrapStoreError("remplacement des compétences", err)
 	}
-	return s.store.GetUserSkills(ctx, userID)
+	updated, err := s.store.GetUserSkills(ctx, userID)
+	return updated, wrapStoreError("lecture des compétences", err)
+}
+
+func (s *BarterService) ListServices(ctx context.Context, filters ServiceFilters) ([]ServiceOffer, error) {
+	filters.Categorie = strings.TrimSpace(filters.Categorie)
+	filters.Ville = strings.TrimSpace(filters.Ville)
+	filters.Search = strings.TrimSpace(filters.Search)
+	if filters.Categorie != "" && !validCategories[filters.Categorie] {
+		return nil, badRequest("catégorie invalide")
+	}
+	services, err := s.store.ListServices(ctx, filters)
+	return services, wrapStoreError("lecture des services", err)
+}
+
+func (s *BarterService) GetService(ctx context.Context, serviceID int) (*ServiceOffer, error) {
+	service, err := s.store.GetService(ctx, serviceID)
+	return service, wrapStoreError("lecture du service", err)
+}
+
+func (s *BarterService) ListServiceReviews(ctx context.Context, serviceID int) ([]Review, error) {
+	if _, err := s.store.GetService(ctx, serviceID); err != nil {
+		return nil, wrapStoreError("lecture du service", err)
+	}
+	reviews, err := s.store.ListReviewsForService(ctx, serviceID)
+	return reviews, wrapStoreError("lecture des avis du service", err)
 }
 
 func (s *BarterService) CreateService(ctx context.Context, actorID int, service *ServiceOffer) (*ServiceOffer, error) {
 	service.ProviderID = actorID
+	if _, err := s.store.GetUser(ctx, actorID); err != nil {
+		return nil, wrapStoreError("lecture de l'utilisateur", err)
+	}
 	if err := validateService(service); err != nil {
 		return nil, err
 	}
 	hasSkill, err := s.store.HasUserSkill(ctx, actorID, service.Categorie)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("vérification de la compétence", err)
 	}
 	if !hasSkill {
 		return nil, badRequest("l'utilisateur ne possède pas la compétence %q", service.Categorie)
 	}
 	service.Actif = true
 	if err := s.store.CreateService(ctx, service); err != nil {
-		return nil, err
+		return nil, wrapStoreError("création du service", err)
 	}
-	return s.store.GetService(ctx, service.ID)
+	return s.GetService(ctx, service.ID)
 }
 
 func (s *BarterService) UpdateService(ctx context.Context, actorID int, service *ServiceOffer) (*ServiceOffer, error) {
 	current, err := s.store.GetService(ctx, service.ID)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("lecture du service", err)
 	}
 	if current.ProviderID != actorID {
 		return nil, forbidden("vous ne pouvez modifier que vos annonces")
+	}
+	reserved, err := s.store.HasActiveExchangeForService(ctx, service.ID)
+	if err != nil {
+		return nil, wrapStoreError("vérification des réservations", err)
+	}
+	if reserved {
+		return nil, conflict("une annonce réservée ne peut pas être modifiée")
 	}
 	service.ProviderID = actorID
 	if err := validateService(service); err != nil {
@@ -143,31 +203,64 @@ func (s *BarterService) UpdateService(ctx context.Context, actorID int, service 
 	}
 	hasSkill, err := s.store.HasUserSkill(ctx, actorID, service.Categorie)
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("vérification de la compétence", err)
 	}
 	if !hasSkill {
 		return nil, badRequest("l'utilisateur ne possède pas la compétence %q", service.Categorie)
 	}
 	if err := s.store.UpdateService(ctx, service); err != nil {
-		return nil, err
+		return nil, wrapStoreError("mise à jour du service", err)
 	}
-	return s.store.GetService(ctx, service.ID)
+	return s.GetService(ctx, service.ID)
 }
 
 func (s *BarterService) DeleteService(ctx context.Context, actorID int, serviceID int) error {
 	service, err := s.store.GetService(ctx, serviceID)
 	if err != nil {
-		return err
+		return wrapStoreError("lecture du service", err)
 	}
 	if service.ProviderID != actorID {
 		return forbidden("vous ne pouvez supprimer que vos annonces")
 	}
-	return s.store.DeleteService(ctx, serviceID)
+	reserved, err := s.store.HasActiveExchangeForService(ctx, serviceID)
+	if err != nil {
+		return wrapStoreError("vérification des réservations", err)
+	}
+	if reserved {
+		return conflict("une annonce réservée ne peut pas être supprimée")
+	}
+	return wrapStoreError("suppression du service", s.store.DeleteService(ctx, serviceID))
+}
+
+func (s *BarterService) ListExchanges(ctx context.Context, actorID int, status string) ([]Exchange, error) {
+	if _, err := s.store.GetUser(ctx, actorID); err != nil {
+		return nil, wrapStoreError("lecture de l'utilisateur", err)
+	}
+	status = strings.TrimSpace(status)
+	if status != "" && !validStatuses[status] {
+		return nil, badRequest("statut d'échange invalide")
+	}
+	exchanges, err := s.store.ListExchangesForUser(ctx, actorID, status)
+	return exchanges, wrapStoreError("lecture des échanges", err)
+}
+
+func (s *BarterService) GetExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
+	exchange, err := s.store.GetExchange(ctx, exchangeID)
+	if err != nil {
+		return nil, wrapStoreError("lecture de l'échange", err)
+	}
+	if exchange.RequesterID != actorID && exchange.OwnerID != actorID {
+		return nil, forbidden("seuls les participants peuvent consulter l'échange")
+	}
+	return exchange, nil
 }
 
 func (s *BarterService) CreateExchange(ctx context.Context, requesterID int, serviceID int) (*Exchange, error) {
 	var created *Exchange
 	err := s.store.RunTx(ctx, func(tx Store) error {
+		if _, err := tx.GetUser(ctx, requesterID); err != nil {
+			return err
+		}
 		service, err := tx.GetService(ctx, serviceID)
 		if err != nil {
 			return err
@@ -205,7 +298,7 @@ func (s *BarterService) CreateExchange(ctx context.Context, requesterID int, ser
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, wrapStoreError("création de l'échange", err)
 	}
 	return created, nil
 }
@@ -218,6 +311,9 @@ func (s *BarterService) AcceptExchange(ctx context.Context, actorID int, exchang
 		}
 		if ex.OwnerID != actorID {
 			return forbidden("seul l'offreur peut accepter l'échange")
+		}
+		if !service.Actif {
+			return badRequest("ce service n'est plus actif")
 		}
 		if ex.Status != StatusPending {
 			return badRequest("seul un échange pending peut être accepté")
@@ -239,16 +335,16 @@ func (s *BarterService) AcceptExchange(ctx context.Context, actorID int, exchang
 		}
 		return tx.SetExchangeStatus(ctx, ex.ID, StatusAccepted)
 	}); err != nil {
-		return nil, err
+		return nil, wrapStoreError("acceptation de l'échange", err)
 	}
-	return s.store.GetExchange(ctx, exchangeID)
+	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
 func (s *BarterService) RejectExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
 	if err := s.changeExchangeStatus(ctx, actorID, exchangeID, StatusPending, StatusRejected, true); err != nil {
-		return nil, err
+		return nil, wrapStoreError("refus de l'échange", err)
 	}
-	return s.store.GetExchange(ctx, exchangeID)
+	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
 func (s *BarterService) CompleteExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
@@ -273,9 +369,9 @@ func (s *BarterService) CompleteExchange(ctx context.Context, actorID int, excha
 		}
 		return tx.SetExchangeStatus(ctx, ex.ID, StatusCompleted)
 	}); err != nil {
-		return nil, err
+		return nil, wrapStoreError("finalisation de l'échange", err)
 	}
-	return s.store.GetExchange(ctx, exchangeID)
+	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
 func (s *BarterService) CancelExchange(ctx context.Context, actorID int, exchangeID int) (*Exchange, error) {
@@ -302,9 +398,9 @@ func (s *BarterService) CancelExchange(ctx context.Context, actorID int, exchang
 		}
 		return tx.SetExchangeStatus(ctx, ex.ID, StatusCancelled)
 	}); err != nil {
-		return nil, err
+		return nil, wrapStoreError("annulation de l'échange", err)
 	}
-	return s.store.GetExchange(ctx, exchangeID)
+	return s.GetExchange(ctx, actorID, exchangeID)
 }
 
 func (s *BarterService) CreateReview(ctx context.Context, actorID int, exchangeID int, review *Review) (*Review, error) {
@@ -338,7 +434,7 @@ func (s *BarterService) CreateReview(ctx context.Context, actorID int, exchangeI
 		review.TargetID = targetID
 		return tx.CreateReview(ctx, review)
 	}); err != nil {
-		return nil, err
+		return nil, wrapStoreError("création de l'avis", err)
 	}
 	return review, nil
 }
@@ -394,4 +490,32 @@ func validateService(service *ServiceOffer) error {
 
 func withTimeout(parent context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(parent, 3*time.Second)
+}
+
+func wrapStoreError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", operation, err)
+}
+
+func (s *BarterService) GetUserSkills(ctx context.Context, userID int) ([]Skill, error) {
+	if _, err := s.store.GetUser(ctx, userID); err != nil {
+		return nil, wrapStoreError("lecture de l'utilisateur", err)
+	}
+	skills, err := s.store.GetUserSkills(ctx, userID)
+	return skills, wrapStoreError("lecture des compétences", err)
+}
+
+func (s *BarterService) ListUserReviews(ctx context.Context, userID int) ([]Review, error) {
+	if _, err := s.store.GetUser(ctx, userID); err != nil {
+		return nil, wrapStoreError("lecture de l'utilisateur", err)
+	}
+	reviews, err := s.store.ListReviewsForUser(ctx, userID)
+	return reviews, wrapStoreError("lecture des avis utilisateur", err)
+}
+
+func (s *BarterService) GetUserStats(ctx context.Context, userID int) (*UserStats, error) {
+	stats, err := s.store.UserStats(ctx, userID)
+	return stats, wrapStoreError("calcul des statistiques", err)
 }

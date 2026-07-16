@@ -6,11 +6,11 @@ import (
 )
 
 var (
-	ErrBadRequest   = errors.New("bad request")
+	ErrBadRequest = errors.New("bad request")
 	ErrUnauthorized = errors.New("unauthorized")
-	ErrForbidden    = errors.New("forbidden")
-	ErrNotFound     = errors.New("not found")
-	ErrConflict     = errors.New("conflict")
+	ErrForbidden = errors.New("forbidden")
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
 )
 
 type AppError struct {
@@ -26,14 +26,18 @@ func (e *AppError) Error() string {
 	if e.Err != nil {
 		return e.Err.Error()
 	}
-	return e.Kind.Error()
+	if e.Kind != nil {
+		return e.Kind.Error()
+	}
+	return "application error"
 }
 
 func (e *AppError) Unwrap() error {
-	if e.Err != nil {
-		return e.Err
-	}
-	return e.Kind
+	return e.Err
+}
+
+func (e *AppError) Is(target error) bool {
+	return target == e.Kind || (e.Err != nil && errors.Is(e.Err, target))
 }
 
 func badRequest(format string, args ...any) error {
@@ -54,4 +58,12 @@ func notFound(msg string) error {
 
 func conflict(msg string) error {
 	return &AppError{Kind: ErrConflict, Msg: msg}
+}
+
+func badRequestCause(msg string, err error) error {
+	return &AppError{Kind: ErrBadRequest, Msg: msg, Err: err}
+}
+
+func conflictCause(msg string, err error) error {
+	return &AppError{Kind: ErrConflict, Msg: msg, Err: err}
 }
