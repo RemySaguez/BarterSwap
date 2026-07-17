@@ -38,7 +38,7 @@ func TestCreateServiceRequiresOwnedSkill(t *testing.T) {
 	svc := NewBarterService(store)
 	user := mustCreateUser(t, svc, "alice")
 
-	_, err := svc.CreateService(ctx, user.ID, &ServiceOffer{
+	_, err := svc.CreateService(ctx, user.ID, &Service{
 		Titre:        "Aide PC",
 		Categorie:    "Informatique",
 		DureeMinutes: 60,
@@ -51,7 +51,7 @@ func TestCreateServiceRequiresOwnedSkill(t *testing.T) {
 	if _, err := svc.ReplaceUserSkills(ctx, user.ID, user.ID, []Skill{{Nom: "Informatique", Niveau: "expert"}}); err != nil {
 		t.Fatalf("replace skills: %v", err)
 	}
-	service, err := svc.CreateService(ctx, user.ID, &ServiceOffer{
+	service, err := svc.CreateService(ctx, user.ID, &Service{
 		Titre:        "Aide PC",
 		Categorie:    "Informatique",
 		DureeMinutes: 60,
@@ -125,26 +125,73 @@ func TestExchangeBusinessErrors(t *testing.T) {
 	}
 }
 
-func TestCancelAcceptedExchangeRefundsCredits(t *testing.T) {
-	ctx := context.Background()
-	svc := NewBarterService(newMemoryStore())
-	owner := mustCreateUser(t, svc, "owner")
-	requester := mustCreateUser(t, svc, "requester")
-	mustSkills(t, svc, owner.ID, []Skill{{Nom: "Jardinage", Niveau: "expert"}})
-	service := mustService(t, svc, owner.ID, 3)
-	exchange, _ := svc.CreateExchange(ctx, requester.ID, service.ID)
-	_, _ = svc.AcceptExchange(ctx, owner.ID, exchange.ID)
+func TestExchangeExitCreditRulesTableDriven(t *testing.T) {
+	tests := []struct {
+		name            string
+		accept          bool
+		transition      string
+		wantStatus      string
+		wantBalance     int
+		wantRefundCount int
+	}{
+		{name: "reject pending without refund", transition: "reject", wantStatus: StatusRejected, wantBalance: 10},
+		{name: "cancel pending without refund", transition: "cancel", wantStatus: StatusCancelled, wantBalance: 10},
+		{name: "cancel accepted with one refund", accept: true, transition: "cancel", wantStatus: StatusCancelled, wantBalance: 10, wantRefundCount: 1},
+	}
 
-	cancelled, err := svc.CancelExchange(ctx, requester.ID, exchange.ID)
-	if err != nil {
-		t.Fatalf("cancel exchange: %v", err)
-	}
-	if cancelled.Status != StatusCancelled {
-		t.Fatalf("expected cancelled, got %s", cancelled.Status)
-	}
-	user, _ := svc.GetUser(ctx, requester.ID)
-	if user.CreditBalance != 10 {
-		t.Fatalf("expected refunded balance 10, got %d", user.CreditBalance)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			store := newMemoryStore()
+			svc := NewBarterService(store)
+			owner := mustCreateUser(t, svc, "owner")
+			requester := mustCreateUser(t, svc, "requester")
+			mustSkills(t, svc, owner.ID, []Skill{{Nom: "Jardinage", Niveau: "expert"}})
+			service := mustService(t, svc, owner.ID, 3)
+			exchange, err := svc.CreateExchange(ctx, requester.ID, service.ID)
+			if err != nil {
+				t.Fatalf("create exchange: %v", err)
+			}
+			if tc.accept {
+				if _, err := svc.AcceptExchange(ctx, owner.ID, exchange.ID); err != nil {
+					t.Fatalf("accept exchange: %v", err)
+				}
+			}
+
+			var updated *Exchange
+			switch tc.transition {
+			case "reject":
+				updated, err = svc.RejectExchange(ctx, owner.ID, exchange.ID)
+			case "cancel":
+				updated, err = svc.CancelExchange(ctx, requester.ID, exchange.ID)
+			default:
+				t.Fatalf("unsupported test transition %q", tc.transition)
+			}
+			if err != nil {
+				t.Fatalf("%s exchange: %v", tc.transition, err)
+			}
+			if updated.Status != tc.wantStatus {
+				t.Fatalf("status=%s, want %s", updated.Status, tc.wantStatus)
+			}
+
+			user, err := svc.GetUser(ctx, requester.ID)
+			if err != nil {
+				t.Fatalf("get requester: %v", err)
+			}
+			if user.CreditBalance != tc.wantBalance {
+				t.Fatalf("balance=%d, want %d", user.CreditBalance, tc.wantBalance)
+			}
+
+			refunds := 0
+			for _, transaction := range store.creditTxs {
+				if transaction.ExchangeID == exchange.ID && transaction.Type == "refund" {
+					refunds++
+				}
+			}
+			if refunds != tc.wantRefundCount {
+				t.Fatalf("refund entries=%d, want %d", refunds, tc.wantRefundCount)
+			}
+		})
 	}
 }
 
@@ -218,9 +265,9 @@ func mustSkills(t *testing.T, svc *BarterService, userID int, skills []Skill) {
 	}
 }
 
-func mustService(t *testing.T, svc *BarterService, ownerID int, credits int) *ServiceOffer {
+func mustService(t *testing.T, svc *BarterService, ownerID int, credits int) *Service {
 	t.Helper()
-	service, err := svc.CreateService(context.Background(), ownerID, &ServiceOffer{
+	service, err := svc.CreateService(context.Background(), ownerID, &Service{
 		Titre:        "Taille haie",
 		Categorie:    "Jardinage",
 		DureeMinutes: 60,
@@ -241,7 +288,7 @@ type memoryStore struct {
 	nextReviewID     int
 	users            map[int]User
 	skills           map[int][]Skill
-	services         map[int]ServiceOffer
+	services         map[int]Service
 	exchanges        map[int]Exchange
 	creditTxs        []CreditTransaction
 	reviews          map[int]Review
@@ -257,14 +304,14 @@ func newMemoryStore() *memoryStore {
 		nextReviewID:     1,
 		users:            make(map[int]User),
 		skills:           make(map[int][]Skill),
-		services:         make(map[int]ServiceOffer),
+		services:         make(map[int]Service),
 		exchanges:        make(map[int]Exchange),
 		reviews:          make(map[int]Review),
 		reviewByExchange: make(map[int]map[int]bool),
 	}
 }
 
-func (m *memoryStore) RunTx(ctx context.Context, fn func(Store) error) error {
+func (m *memoryStore) RunInTransaction(ctx context.Context, fn func(TransactionStore) error) error {
 	return fn(m)
 }
 
@@ -283,7 +330,7 @@ func (m *memoryStore) CreateUser(ctx context.Context, user *User) error {
 func (m *memoryStore) GetUser(ctx context.Context, id int) (*User, error) {
 	user, ok := m.users[id]
 	if !ok {
-		return nil, notFound("utilisateur introuvable")
+		return nil, notFound("user not found")
 	}
 	return &user, nil
 }
@@ -291,7 +338,7 @@ func (m *memoryStore) GetUser(ctx context.Context, id int) (*User, error) {
 func (m *memoryStore) UpdateUser(ctx context.Context, user *User) error {
 	current, ok := m.users[user.ID]
 	if !ok {
-		return notFound("utilisateur introuvable")
+		return notFound("user not found")
 	}
 	user.CreatedAt = current.CreatedAt
 	m.users[user.ID] = *user
@@ -300,7 +347,7 @@ func (m *memoryStore) UpdateUser(ctx context.Context, user *User) error {
 
 func (m *memoryStore) ReplaceUserSkills(ctx context.Context, userID int, skills []Skill) error {
 	if _, ok := m.users[userID]; !ok {
-		return notFound("utilisateur introuvable")
+		return notFound("user not found")
 	}
 	m.skills[userID] = append([]Skill(nil), skills...)
 	return nil
@@ -310,7 +357,7 @@ func (m *memoryStore) GetUserSkills(ctx context.Context, userID int) ([]Skill, e
 	return append([]Skill{}, m.skills[userID]...), nil
 }
 
-func (m *memoryStore) CreateService(ctx context.Context, service *ServiceOffer) error {
+func (m *memoryStore) CreateService(ctx context.Context, service *Service) error {
 	service.ID = m.nextServiceID
 	m.nextServiceID++
 	service.CreatedAt = "2026-01-01T00:00:00Z"
@@ -318,16 +365,16 @@ func (m *memoryStore) CreateService(ctx context.Context, service *ServiceOffer) 
 	return nil
 }
 
-func (m *memoryStore) GetService(ctx context.Context, id int) (*ServiceOffer, error) {
+func (m *memoryStore) GetService(ctx context.Context, id int) (*Service, error) {
 	service, ok := m.services[id]
 	if !ok {
-		return nil, notFound("service introuvable")
+		return nil, notFound("service not found")
 	}
 	return &service, nil
 }
 
-func (m *memoryStore) ListServices(ctx context.Context, filters ServiceFilters) ([]ServiceOffer, error) {
-	out := make([]ServiceOffer, 0)
+func (m *memoryStore) ListServices(ctx context.Context, filters ServiceFilters) ([]Service, error) {
+	out := make([]Service, 0)
 	for _, service := range m.services {
 		if !service.Actif {
 			continue
@@ -347,10 +394,10 @@ func (m *memoryStore) ListServices(ctx context.Context, filters ServiceFilters) 
 	return out, nil
 }
 
-func (m *memoryStore) UpdateService(ctx context.Context, service *ServiceOffer) error {
+func (m *memoryStore) UpdateService(ctx context.Context, service *Service) error {
 	current, ok := m.services[service.ID]
 	if !ok {
-		return notFound("service introuvable")
+		return notFound("service not found")
 	}
 	service.CreatedAt = current.CreatedAt
 	m.services[service.ID] = *service
@@ -360,7 +407,7 @@ func (m *memoryStore) UpdateService(ctx context.Context, service *ServiceOffer) 
 func (m *memoryStore) DeleteService(ctx context.Context, id int) error {
 	service, ok := m.services[id]
 	if !ok {
-		return notFound("service introuvable")
+		return notFound("service not found")
 	}
 	service.Actif = false
 	m.services[id] = service
@@ -388,7 +435,7 @@ func (m *memoryStore) CreateExchange(ctx context.Context, exchange *Exchange) er
 func (m *memoryStore) GetExchange(ctx context.Context, id int) (*Exchange, error) {
 	exchange, ok := m.exchanges[id]
 	if !ok {
-		return nil, notFound("échange introuvable")
+		return nil, notFound("exchange not found")
 	}
 	return &exchange, nil
 }
@@ -419,7 +466,7 @@ func (m *memoryStore) HasActiveExchangeForService(ctx context.Context, serviceID
 func (m *memoryStore) SetExchangeStatus(ctx context.Context, id int, status string) error {
 	exchange, ok := m.exchanges[id]
 	if !ok {
-		return notFound("échange introuvable")
+		return notFound("exchange not found")
 	}
 	exchange.Status = status
 	exchange.UpdatedAt = "2026-01-01T00:00:01Z"
@@ -450,7 +497,7 @@ func (m *memoryStore) CreateReview(ctx context.Context, review *Review) error {
 		m.reviewByExchange[review.ExchangeID] = make(map[int]bool)
 	}
 	if m.reviewByExchange[review.ExchangeID][review.AuthorID] {
-		return badRequest("un avis a déjà été laissé pour cet échange")
+		return badRequest("a review has already been submitted for this exchange")
 	}
 	review.ID = m.nextReviewID
 	m.nextReviewID++
@@ -487,7 +534,7 @@ func (m *memoryStore) HasReviewByAuthor(ctx context.Context, exchangeID int, aut
 
 func (m *memoryStore) UserStats(ctx context.Context, userID int) (*UserStats, error) {
 	if _, ok := m.users[userID]; !ok {
-		return nil, notFound("utilisateur introuvable")
+		return nil, notFound("user not found")
 	}
 	stats := &UserStats{UserID: userID}
 	stats.CreditBalance, _ = m.CreditBalance(ctx, userID)

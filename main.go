@@ -1,4 +1,4 @@
-// Package main lance l'API REST BarterSwap et connecte le serveur HTTP à PostgreSQL.
+// Package main wires the BarterSwap HTTP API to PostgreSQL.
 package main
 
 import (
@@ -14,7 +14,7 @@ import (
 func main() {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		log.Fatal("DATABASE_URL est obligatoire, exemple: postgres://postgres:postgres@localhost:5432/barterswap?sslmode=disable")
+		log.Fatal("DATABASE_URL is required, for example: postgres://postgres:postgres@localhost:5432/barterswap?sslmode=disable")
 	}
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -38,7 +38,7 @@ func main() {
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	log.Printf("BarterSwap écoute sur %s", addr)
+	log.Printf("BarterSwap is listening on %s", addr)
 	log.Fatal(server.ListenAndServe())
 }
 
@@ -49,7 +49,7 @@ func pingWithRetry(db *sql.DB, attempts int, delay time.Duration) error {
 		if err == nil {
 			return nil
 		}
-		log.Printf("base de données indisponible, nouvelle tentative dans %s: %v", delay, err)
+		log.Printf("database unavailable, retrying in %s: %v", delay, err)
 		time.Sleep(delay)
 	}
 	return err

@@ -6,26 +6,26 @@ import (
 )
 
 var (
-	// ErrBadRequest indique une requête invalide ou une règle métier non respectée.
+	// ErrBadRequest identifies invalid input or a violated business rule.
 	ErrBadRequest = errors.New("bad request")
-	// ErrUnauthorized indique l'absence d'identification utilisateur.
+	// ErrUnauthorized identifies a missing actor identity.
 	ErrUnauthorized = errors.New("unauthorized")
-	// ErrForbidden indique un accès refusé à la ressource demandée.
+	// ErrForbidden identifies an authenticated actor without permission.
 	ErrForbidden = errors.New("forbidden")
-	// ErrNotFound indique qu'une ressource est introuvable.
+	// ErrNotFound identifies a missing resource.
 	ErrNotFound = errors.New("not found")
-	// ErrConflict indique un conflit avec l'état actuel de la ressource.
+	// ErrConflict identifies a conflict with current persisted state.
 	ErrConflict = errors.New("conflict")
 )
 
-// AppError transporte un message applicatif et une erreur sentinel compatible avec errors.Is.
+// AppError carries a safe public message and an errors.Is-compatible kind.
 type AppError struct {
 	Kind error
 	Msg  string
 	Err  error
 }
 
-// Error retourne le message d'erreur applicatif.
+// Error returns the safe application error message.
 func (e *AppError) Error() string {
 	if e.Msg != "" {
 		return e.Msg
@@ -39,12 +39,12 @@ func (e *AppError) Error() string {
 	return "application error"
 }
 
-// Unwrap expose l'erreur enveloppée pour errors.Is et errors.As.
+// Unwrap exposes the underlying cause to errors.Is and errors.As.
 func (e *AppError) Unwrap() error {
 	return e.Err
 }
 
-// Is indique si l'erreur correspond à une sentinel Kind ou à une cause enveloppée.
+// Is reports whether the error matches its kind or wrapped cause.
 func (e *AppError) Is(target error) bool {
 	return target == e.Kind || (e.Err != nil && errors.Is(e.Err, target))
 }

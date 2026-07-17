@@ -16,12 +16,12 @@ import (
 func TestPostgresIntegration(t *testing.T) {
 	dsn := os.Getenv("BARTERSWAP_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("BARTERSWAP_TEST_DATABASE_URL non défini")
+		t.Skip("BARTERSWAP_TEST_DATABASE_URL is not set")
 	}
 
 	parsed, err := url.Parse(dsn)
 	if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") {
-		t.Fatalf("BARTERSWAP_TEST_DATABASE_URL doit être une URL PostgreSQL: %v", err)
+		t.Fatalf("BARTERSWAP_TEST_DATABASE_URL must be a PostgreSQL URL: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -38,11 +38,11 @@ func TestPostgresIntegration(t *testing.T) {
 	schemaName := fmt.Sprintf("barterswap_test_%d", time.Now().UnixNano())
 	quotedSchema := pq.QuoteIdentifier(schemaName)
 	if _, err := adminDB.ExecContext(ctx, "CREATE SCHEMA "+quotedSchema); err != nil {
-		t.Fatalf("créer le schéma de test: %v", err)
+		t.Fatalf("create test schema: %v", err)
 	}
 	defer func() {
 		if _, err := adminDB.ExecContext(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE"); err != nil {
-			t.Errorf("supprimer le schéma de test: %v", err)
+			t.Errorf("drop test schema: %v", err)
 		}
 	}()
 
@@ -60,51 +60,51 @@ func TestPostgresIntegration(t *testing.T) {
 		t.Fatalf("lire schema.sql: %v", err)
 	}
 	if _, err := testDB.ExecContext(ctx, string(schema)); err != nil {
-		t.Fatalf("initialiser le schéma: %v", err)
+		t.Fatalf("initialize schema: %v", err)
 	}
 
 	svc := NewBarterService(NewPostgresStore(testDB))
 	owner, err := svc.CreateUser(ctx, &User{Pseudo: "owner"})
 	if err != nil {
-		t.Fatalf("créer l'offreur: %v", err)
+		t.Fatalf("create service owner: %v", err)
 	}
 	requester, err := svc.CreateUser(ctx, &User{Pseudo: "requester"})
 	if err != nil {
-		t.Fatalf("créer le demandeur: %v", err)
+		t.Fatalf("create requester: %v", err)
 	}
 	if _, err := svc.ReplaceUserSkills(ctx, owner.ID, owner.ID, []Skill{{Nom: "Jardinage", Niveau: "expert"}}); err != nil {
-		t.Fatalf("définir les compétences: %v", err)
+		t.Fatalf("set skills: %v", err)
 	}
-	offer, err := svc.CreateService(ctx, owner.ID, &ServiceOffer{
+	offer, err := svc.CreateService(ctx, owner.ID, &Service{
 		Titre: "Taille de haie", Categorie: "Jardinage", DureeMinutes: 60, Credits: 4,
 	})
 	if err != nil {
-		t.Fatalf("créer le service: %v", err)
+		t.Fatalf("create service: %v", err)
 	}
 
 	completed := completeExchangeForTest(t, ctx, svc, owner.ID, requester.ID, offer.ID)
 	if _, err := svc.CreateReview(ctx, requester.ID, completed.ID, &Review{Note: 5}); err != nil {
-		t.Fatalf("créer l'avis: %v", err)
+		t.Fatalf("create review: %v", err)
 	}
 
 	cancelled, err := svc.CreateExchange(ctx, requester.ID, offer.ID)
 	if err != nil {
-		t.Fatalf("créer l'échange annulé: %v", err)
+		t.Fatalf("create exchange to cancel: %v", err)
 	}
 	if _, err := svc.AcceptExchange(ctx, owner.ID, cancelled.ID); err != nil {
-		t.Fatalf("accepter l'échange annulé: %v", err)
+		t.Fatalf("accept exchange to cancel: %v", err)
 	}
 	if _, err := svc.CancelExchange(ctx, requester.ID, cancelled.ID); err != nil {
-		t.Fatalf("annuler l'échange: %v", err)
+		t.Fatalf("cancel exchange: %v", err)
 	}
 	assertIntegrationStats(t, ctx, svc, owner.ID, requester.ID, 4)
 
 	concurrent, err := svc.CreateExchange(ctx, requester.ID, offer.ID)
 	if err != nil {
-		t.Fatalf("créer l'échange concurrent: %v", err)
+		t.Fatalf("create concurrent exchange: %v", err)
 	}
 	if _, err := svc.AcceptExchange(ctx, owner.ID, concurrent.ID); err != nil {
-		t.Fatalf("accepter l'échange concurrent: %v", err)
+		t.Fatalf("accept concurrent exchange: %v", err)
 	}
 	errorsCh := make(chan error, 2)
 	for range 2 {
@@ -121,11 +121,11 @@ func TestPostgresIntegration(t *testing.T) {
 			continue
 		}
 		if !errors.Is(err, ErrBadRequest) && !errors.Is(err, ErrConflict) {
-			t.Fatalf("erreur concurrente non traduite: %v", err)
+			t.Fatalf("untranslated concurrent error: %v", err)
 		}
 	}
 	if successes != 1 {
-		t.Fatalf("une seule finalisation attendue, succès=%d", successes)
+		t.Fatalf("expected exactly one completion, successes=%d", successes)
 	}
 	assertIntegrationStats(t, context.Background(), svc, owner.ID, requester.ID, 8)
 }
@@ -134,14 +134,14 @@ func completeExchangeForTest(t *testing.T, ctx context.Context, svc *BarterServi
 	t.Helper()
 	exchange, err := svc.CreateExchange(ctx, requesterID, serviceID)
 	if err != nil {
-		t.Fatalf("créer l'échange: %v", err)
+		t.Fatalf("create exchange: %v", err)
 	}
 	if _, err := svc.AcceptExchange(ctx, ownerID, exchange.ID); err != nil {
-		t.Fatalf("accepter l'échange: %v", err)
+		t.Fatalf("accept exchange: %v", err)
 	}
 	completed, err := svc.CompleteExchange(ctx, requesterID, exchange.ID)
 	if err != nil {
-		t.Fatalf("terminer l'échange: %v", err)
+		t.Fatalf("complete exchange: %v", err)
 	}
 	return completed
 }
@@ -157,6 +157,6 @@ func assertIntegrationStats(t *testing.T, ctx context.Context, svc *BarterServic
 		t.Fatalf("stats demandeur: %v", err)
 	}
 	if ownerStats.TotalGagne != expected || requesterStats.TotalDepense != expected {
-		t.Fatalf("totaux incohérents: gagné=%d dépensé=%d attendu=%d", ownerStats.TotalGagne, requesterStats.TotalDepense, expected)
+		t.Fatalf("inconsistent totals: earned=%d spent=%d expected=%d", ownerStats.TotalGagne, requesterStats.TotalDepense, expected)
 	}
 }

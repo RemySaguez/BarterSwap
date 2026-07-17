@@ -1,6 +1,10 @@
 package main
 
-// User représente le profil public d'un utilisateur et son solde de crédits-temps.
+// User is the public user profile required by the assignment.
+//
+// The French field names and JSON tags are intentionally preserved because
+// they are part of the assessed API contract; application-owned identifiers
+// use English everywhere else.
 type User struct {
 	ID            int     `json:"id"`
 	Pseudo        string  `json:"pseudo"`
@@ -11,14 +15,14 @@ type User struct {
 	CreatedAt     string  `json:"created_at"`
 }
 
-// Skill décrit une compétence proposée par un utilisateur.
+// Skill describes a skill offered by a user.
 type Skill struct {
 	Nom    string `json:"nom"`
 	Niveau string `json:"niveau"`
 }
 
-// ServiceOffer est une annonce de service publiée par un utilisateur.
-type ServiceOffer struct {
+// Service is the service structure required by the assignment.
+type Service struct {
 	ID           int    `json:"id"`
 	ProviderID   int    `json:"provider_id"`
 	Titre        string `json:"titre"`
@@ -31,10 +35,7 @@ type ServiceOffer struct {
 	CreatedAt    string `json:"created_at"`
 }
 
-// Service est un alias de ServiceOffer pour la compatibilité avec le sujet.
-type Service = ServiceOffer
-
-// Exchange modélise une demande d'échange entre un demandeur et un offreur.
+// Exchange represents a request between a requester and a service owner.
 type Exchange struct {
 	ID          int    `json:"id"`
 	ServiceID   int    `json:"service_id"`
@@ -45,7 +46,7 @@ type Exchange struct {
 	UpdatedAt   string `json:"updated_at"`
 }
 
-// CreditTransaction enregistre une opération du journal de crédits-temps.
+// CreditTransaction is one immutable entry in the credit ledger.
 type CreditTransaction struct {
 	ID         int    `json:"id"`
 	UserID     int    `json:"user_id"`
@@ -55,7 +56,7 @@ type CreditTransaction struct {
 	CreatedAt  string `json:"created_at"`
 }
 
-// Review est un avis laissé après un échange terminé.
+// Review is feedback submitted after a completed exchange.
 type Review struct {
 	ID          int    `json:"id"`
 	ExchangeID  int    `json:"exchange_id"`
@@ -66,7 +67,7 @@ type Review struct {
 	CreatedAt   string `json:"created_at"`
 }
 
-// UserStats regroupe les statistiques publiques d'un utilisateur.
+// UserStats contains the public dashboard statistics required by the API.
 type UserStats struct {
 	UserID            int     `json:"user_id"`
 	ServicesActifs    int     `json:"services_actifs"`
@@ -78,7 +79,7 @@ type UserStats struct {
 	TotalDepense      int     `json:"total_depense"`
 }
 
-// ServiceFilters contient les critères de recherche des annonces de services.
+// ServiceFilters contains server-side service search criteria.
 type ServiceFilters struct {
 	Categorie string
 	Ville     string

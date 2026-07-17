@@ -12,12 +12,13 @@ import (
 	"time"
 )
 
-// API expose les routes HTTP de BarterSwap.
+// API exposes BarterSwap through the standard net/http package.
 type API struct {
 	service *BarterService
 }
 
-// NewAPI construit le routeur HTTP avec les middlewares de journalisation, CORS, auth et recovery.
+// NewAPI builds the HTTP adapter with logging, CORS, authentication, timeout,
+// and panic-recovery middleware.
 func NewAPI(service *BarterService) http.Handler {
 	api := &API{service: service}
 	mux := http.NewServeMux()
@@ -30,14 +31,14 @@ func NewAPI(service *BarterService) http.Handler {
 	mux.HandleFunc("/health", api.health)
 	registerDocsRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 	})
 	return recoverMiddleware(corsMiddleware(loggingMiddleware(authMiddleware(mux))))
 }
 
 func (api *API) health(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/health" {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -49,7 +50,7 @@ func (api *API) health(w http.ResponseWriter, r *http.Request) {
 	if err := api.service.Health(ctx); err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 			"status": "unhealthy",
-			"error":  "base de données indisponible",
+			"error":  "database unavailable",
 		})
 		return
 	}
@@ -58,7 +59,7 @@ func (api *API) health(w http.ResponseWriter, r *http.Request) {
 
 func (api *API) users(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/api/users" {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -79,10 +80,10 @@ func (api *API) users(w http.ResponseWriter, r *http.Request) {
 func (api *API) userByID(w http.ResponseWriter, r *http.Request) {
 	parts := splitPath(r.URL.Path, "/api/users/")
 	if len(parts) == 0 {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
-	id, err := atoi(parts[0], "id utilisateur invalide")
+	id, err := atoi(parts[0], "invalid user id")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -136,7 +137,7 @@ func (api *API) userByID(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && (parts[1] == "reviews" || parts[1] == "stats"):
 		methodNotAllowed(w, http.MethodGet)
 	default:
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 	}
 }
 
@@ -158,7 +159,7 @@ func (api *API) services(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		var service ServiceOffer
+		var service Service
 		if err := decodeJSON(r, &service); err != nil {
 			writeError(w, err)
 			return
@@ -173,10 +174,10 @@ func (api *API) services(w http.ResponseWriter, r *http.Request) {
 func (api *API) serviceByID(w http.ResponseWriter, r *http.Request) {
 	parts := splitPath(r.URL.Path, "/api/services/")
 	if len(parts) == 0 {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
-	id, err := atoi(parts[0], "id service invalide")
+	id, err := atoi(parts[0], "invalid service id")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -193,7 +194,7 @@ func (api *API) serviceByID(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		var service ServiceOffer
+		var service Service
 		if err := decodeJSON(r, &service); err != nil {
 			writeError(w, err)
 			return
@@ -216,7 +217,7 @@ func (api *API) serviceByID(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && parts[1] == "reviews":
 		methodNotAllowed(w, http.MethodGet)
 	default:
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 	}
 }
 
@@ -241,7 +242,7 @@ func (api *API) exchanges(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if payload.ServiceID <= 0 {
-			writeError(w, badRequest("service_id obligatoire"))
+			writeError(w, badRequest("service_id is required"))
 			return
 		}
 		exchange, err := api.service.CreateExchange(ctx, actorID, payload.ServiceID)
@@ -254,10 +255,10 @@ func (api *API) exchanges(w http.ResponseWriter, r *http.Request) {
 func (api *API) exchangeByID(w http.ResponseWriter, r *http.Request) {
 	parts := splitPath(r.URL.Path, "/api/exchanges/")
 	if len(parts) == 0 {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
-	id, err := atoi(parts[0], "id échange invalide")
+	id, err := atoi(parts[0], "invalid exchange id")
 	if err != nil {
 		writeError(w, err)
 		return
@@ -312,7 +313,7 @@ func (api *API) exchangeByID(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2 && parts[1] == "review":
 		methodNotAllowed(w, http.MethodPost)
 	default:
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 	}
 }
 
@@ -331,7 +332,7 @@ const authenticatedUserIDKey requestContextKey = "authenticated-user-id"
 func requireUserID(r *http.Request) (int, error) {
 	userID, ok := r.Context().Value(authenticatedUserIDKey).(int)
 	if !ok {
-		return 0, unauthorized("header X-User-ID obligatoire")
+		return 0, unauthorized("X-User-ID header is required")
 	}
 	return userID, nil
 }
@@ -348,10 +349,10 @@ func decodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return badRequest("json invalide: %v", err)
+		return badRequest("invalid JSON: %v", err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return badRequest("json invalide: un seul document est autorisé")
+		return badRequest("invalid JSON: only one document is allowed")
 	}
 	return nil
 }
@@ -388,17 +389,17 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, context.Canceled):
 		status = http.StatusRequestTimeout
 	}
-	message := "erreur interne"
+	message := "internal error"
 	var appErr *AppError
 	if errors.As(err, &appErr) {
 		message = appErr.Error()
 	} else if status == http.StatusGatewayTimeout {
-		message = "délai de traitement dépassé"
+		message = "request deadline exceeded"
 	} else if status == http.StatusRequestTimeout {
-		message = "requête annulée"
+		message = "request cancelled"
 	}
 	if status == http.StatusInternalServerError {
-		log.Printf("erreur interne: %+v", err)
+		log.Printf("internal error: %+v", err)
 	}
 	writeJSON(w, status, map[string]string{"error": message})
 }
@@ -407,7 +408,7 @@ func methodNotAllowed(w http.ResponseWriter, allowed ...string) {
 	if len(allowed) > 0 {
 		w.Header().Set("Allow", strings.Join(allowed, ", "))
 	}
-	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "méthode non autorisée"})
+	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 }
 
 type statusResponseWriter struct {
@@ -443,7 +444,7 @@ func authMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		userID, err := atoi(raw, "header X-User-ID invalide")
+		userID, err := atoi(raw, "invalid X-User-ID header")
 		if err != nil {
 			writeError(w, err)
 			return
@@ -458,7 +459,7 @@ func recoverMiddleware(next http.Handler) http.Handler {
 		defer func() {
 			if rec := recover(); rec != nil {
 				log.Printf("panic: %v", rec)
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "erreur interne"})
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 			}
 		}()
 		next.ServeHTTP(w, r)

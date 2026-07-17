@@ -20,12 +20,12 @@ func serveDocsIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path != "/docs" && r.URL.Path != "/docs/" {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
 	body, err := docsFS.ReadFile("docs/index.html")
 	if err != nil {
-		writeError(w, notFound("documentation introuvable"))
+		writeError(w, notFound("documentation not found"))
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -35,7 +35,7 @@ func serveDocsIndex(w http.ResponseWriter, r *http.Request) {
 
 func serveOpenAPISpec(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/openapi.yaml" {
-		writeError(w, notFound("route introuvable"))
+		writeError(w, notFound("route not found"))
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -44,7 +44,7 @@ func serveOpenAPISpec(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := docsFS.ReadFile("openapi.yaml")
 	if err != nil {
-		writeError(w, notFound("spécification introuvable"))
+		writeError(w, notFound("specification not found"))
 		return
 	}
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")

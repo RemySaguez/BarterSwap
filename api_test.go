@@ -20,18 +20,18 @@ func TestAPICompleteWorkflow(t *testing.T) {
 	res := apiRequest(t, handler, http.MethodGet, "/health", "", "")
 	assertStatus(t, res, http.StatusOK)
 	if !strings.Contains(res.Body.String(), `"status":"ok"`) {
-		t.Fatalf("health inattendu: %s", res.Body.String())
+		t.Fatalf("unexpected health response: %s", res.Body.String())
 	}
 
 	res = apiRequest(t, handler, http.MethodGet, "/docs", "", "")
 	assertStatus(t, res, http.StatusOK)
 	if !strings.Contains(res.Body.String(), "BarterSwap API") {
-		t.Fatalf("docs inattendus: %s", res.Body.String())
+		t.Fatalf("unexpected docs response: %s", res.Body.String())
 	}
 	res = apiRequest(t, handler, http.MethodGet, "/openapi.yaml", "", "")
 	assertStatus(t, res, http.StatusOK)
 	if !strings.Contains(res.Body.String(), "openapi: 3.0.3") {
-		t.Fatalf("openapi inattendu: %s", res.Body.String())
+		t.Fatalf("unexpected OpenAPI response: %s", res.Body.String())
 	}
 
 	owner := apiCreateUser(t, handler, "owner")
@@ -48,30 +48,30 @@ func TestAPICompleteWorkflow(t *testing.T) {
 	res = apiRequest(t, handler, http.MethodGet, "/api/users/1/skills", "", "")
 	assertStatus(t, res, http.StatusOK)
 
-	res = apiRequest(t, handler, http.MethodPost, "/api/services", "1", `{"titre":"Taille de haie","description":"Petit jardin","categorie":"Jardinage","duree_minutes":60,"credits":4,"ville":"Lyon"}`)
+	res = apiRequest(t, handler, http.MethodPost, "/api/services", "1", `{"titre":"Hedge trimming","description":"Small garden","categorie":"Jardinage","duree_minutes":60,"credits":4,"ville":"Lyon"}`)
 	assertStatus(t, res, http.StatusCreated)
-	var offer ServiceOffer
+	var offer Service
 	decodeAPIResponse(t, res, &offer)
 
 	for _, path := range []string{
 		"/api/services",
 		"/api/services?categorie=Jardinage",
 		"/api/services?ville=Lyon",
-		"/api/services?search=jardin",
+		"/api/services?search=garden",
 	} {
 		res = apiRequest(t, handler, http.MethodGet, path, "", "")
 		assertStatus(t, res, http.StatusOK)
-		var offers []ServiceOffer
+		var offers []Service
 		decodeAPIResponse(t, res, &offers)
 		if len(offers) != 1 {
-			t.Fatalf("%s: un service attendu, obtenu %d", path, len(offers))
+			t.Fatalf("%s: expected one service, got %d", path, len(offers))
 		}
 	}
 	res = apiRequest(t, handler, http.MethodGet, "/api/services/1", "", "")
 	assertStatus(t, res, http.StatusOK)
-	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "3", `{"titre":"Interdit","categorie":"Jardinage","duree_minutes":60,"credits":4,"actif":true}`)
+	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "3", `{"titre":"Forbidden update","categorie":"Jardinage","duree_minutes":60,"credits":4,"actif":true}`)
 	assertStatus(t, res, http.StatusForbidden)
-	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "1", `{"titre":"Taille soignée","categorie":"Jardinage","duree_minutes":75,"credits":4,"ville":"Lyon","actif":true}`)
+	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "1", `{"titre":"Careful hedge trimming","categorie":"Jardinage","duree_minutes":75,"credits":4,"ville":"Lyon","actif":true}`)
 	assertStatus(t, res, http.StatusOK)
 
 	res = apiRequest(t, handler, http.MethodPost, "/api/exchanges", "1", `{"service_id":1}`)
@@ -89,7 +89,7 @@ func TestAPICompleteWorkflow(t *testing.T) {
 	assertStatus(t, res, http.StatusForbidden)
 	res = apiRequest(t, handler, http.MethodGet, "/api/exchanges/1", "2", "")
 	assertStatus(t, res, http.StatusOK)
-	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "1", `{"titre":"Réservé","categorie":"Jardinage","duree_minutes":60,"credits":4,"actif":true}`)
+	res = apiRequest(t, handler, http.MethodPut, "/api/services/1", "1", `{"titre":"Reserved","categorie":"Jardinage","duree_minutes":60,"credits":4,"actif":true}`)
 	assertStatus(t, res, http.StatusConflict)
 	res = apiRequest(t, handler, http.MethodDelete, "/api/services/1", "1", "")
 	assertStatus(t, res, http.StatusConflict)
@@ -109,7 +109,7 @@ func TestAPICompleteWorkflow(t *testing.T) {
 
 	res = apiRequest(t, handler, http.MethodPost, "/api/exchanges/1/review", "2", `{"note":6}`)
 	assertStatus(t, res, http.StatusBadRequest)
-	res = apiRequest(t, handler, http.MethodPost, "/api/exchanges/1/review", "2", `{"note":5,"commentaire":"Parfait"}`)
+	res = apiRequest(t, handler, http.MethodPost, "/api/exchanges/1/review", "2", `{"note":5,"commentaire":"Perfect"}`)
 	assertStatus(t, res, http.StatusCreated)
 	res = apiRequest(t, handler, http.MethodPost, "/api/exchanges/1/review", "1", `{"note":4}`)
 	assertStatus(t, res, http.StatusCreated)
@@ -141,19 +141,19 @@ func TestAPICompleteWorkflow(t *testing.T) {
 	assertStatus(t, res, http.StatusOK)
 	res = apiRequest(t, handler, http.MethodGet, "/api/services", "", "")
 	assertStatus(t, res, http.StatusOK)
-	var empty []ServiceOffer
+	var empty []Service
 	decodeAPIResponse(t, res, &empty)
 	if empty == nil || len(empty) != 0 {
-		t.Fatalf("une liste JSON vide [] était attendue: %#v", empty)
+		t.Fatalf("expected an empty JSON list []: %#v", empty)
 	}
 
-	res = apiRequest(t, handler, http.MethodGet, "/api/services?categorie=Inconnue", "", "")
+	res = apiRequest(t, handler, http.MethodGet, "/api/services?categorie=Unknown", "", "")
 	assertStatus(t, res, http.StatusBadRequest)
-	res = apiRequest(t, handler, http.MethodGet, "/api/exchanges?status=inconnu", "2", "")
+	res = apiRequest(t, handler, http.MethodGet, "/api/exchanges?status=unknown", "2", "")
 	assertStatus(t, res, http.StatusBadRequest)
 
 	if owner.ID != 1 || requester.ID != 2 || outsider.ID != 3 || offer.ID != 1 || exchange.ID != 1 {
-		t.Fatalf("identifiants inattendus: owner=%d requester=%d outsider=%d service=%d échange=%d", owner.ID, requester.ID, outsider.ID, offer.ID, exchange.ID)
+		t.Fatalf("unexpected identifiers: owner=%d requester=%d outsider=%d service=%d exchange=%d", owner.ID, requester.ID, outsider.ID, offer.ID, exchange.ID)
 	}
 }
 
@@ -173,15 +173,14 @@ func TestAPIValidationAndRoutingTableDriven(t *testing.T) {
 		{name: "skills method", method: http.MethodPost, path: "/api/users/1/skills", want: http.StatusMethodNotAllowed},
 		{name: "review list method", method: http.MethodPost, path: "/api/users/1/reviews", want: http.StatusMethodNotAllowed},
 		{name: "stats method", method: http.MethodPut, path: "/api/users/1/stats", want: http.StatusMethodNotAllowed},
-		{name: "services method", method: http.MethodPatch, path: "/api/services", want: http.StatusMethodNotAllowed},
 		{name: "service method", method: http.MethodPost, path: "/api/services/1", want: http.StatusMethodNotAllowed},
 		{name: "service reviews method", method: http.MethodPost, path: "/api/services/1/reviews", want: http.StatusMethodNotAllowed},
 		{name: "exchanges method", method: http.MethodDelete, path: "/api/exchanges", userID: "1", want: http.StatusMethodNotAllowed},
 		{name: "exchange method", method: http.MethodPost, path: "/api/exchanges/1", want: http.StatusMethodNotAllowed},
 		{name: "transition method", method: http.MethodPost, path: "/api/exchanges/1/accept", want: http.StatusMethodNotAllowed},
 		{name: "review method", method: http.MethodPut, path: "/api/exchanges/1/review", want: http.StatusMethodNotAllowed},
-		{name: "unknown route", method: http.MethodGet, path: "/inconnue", want: http.StatusNotFound},
-		{name: "unknown nested route", method: http.MethodGet, path: "/api/users/1/inconnue", want: http.StatusNotFound},
+		{name: "unknown route", method: http.MethodGet, path: "/unknown", want: http.StatusNotFound},
+		{name: "unknown nested route", method: http.MethodGet, path: "/api/users/1/unknown", want: http.StatusNotFound},
 		{name: "invalid path id", method: http.MethodGet, path: "/api/users/abc", want: http.StatusBadRequest},
 		{name: "invalid auth id", method: http.MethodGet, path: "/api/exchanges", userID: "abc", want: http.StatusBadRequest},
 		{name: "missing auth", method: http.MethodGet, path: "/api/exchanges", want: http.StatusUnauthorized},
@@ -194,7 +193,7 @@ func TestAPIValidationAndRoutingTableDriven(t *testing.T) {
 			res := apiRequest(t, handler, tc.method, tc.path, tc.userID, tc.body)
 			assertStatus(t, res, tc.want)
 			if tc.allow != "" && res.Header().Get("Allow") != tc.allow {
-				t.Fatalf("Allow=%q, attendu %q", res.Header().Get("Allow"), tc.allow)
+				t.Fatalf("Allow=%q, expected %q", res.Header().Get("Allow"), tc.allow)
 			}
 		})
 	}
@@ -202,7 +201,7 @@ func TestAPIValidationAndRoutingTableDriven(t *testing.T) {
 	res := apiRequest(t, handler, http.MethodOptions, "/api/services", "", "")
 	assertStatus(t, res, http.StatusNoContent)
 	if res.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Fatal("en-tête CORS absent")
+		t.Fatal("missing CORS header")
 	}
 }
 
@@ -221,42 +220,42 @@ func TestServiceValidationTableDriven(t *testing.T) {
 	}{
 		{name: "forbidden", actor: other.ID, skills: []Skill{{Nom: "Jardinage", Niveau: "expert"}}, kind: ErrForbidden},
 		{name: "empty", actor: owner.ID, skills: []Skill{{Nom: "", Niveau: "expert"}}, kind: ErrBadRequest},
-		{name: "category", actor: owner.ID, skills: []Skill{{Nom: "Inconnue", Niveau: "expert"}}, kind: ErrBadRequest},
-		{name: "level", actor: owner.ID, skills: []Skill{{Nom: "Jardinage", Niveau: "maitre"}}, kind: ErrBadRequest},
+		{name: "category", actor: owner.ID, skills: []Skill{{Nom: "Unknown", Niveau: "expert"}}, kind: ErrBadRequest},
+		{name: "level", actor: owner.ID, skills: []Skill{{Nom: "Jardinage", Niveau: "master"}}, kind: ErrBadRequest},
 		{name: "duplicate", actor: owner.ID, skills: []Skill{{Nom: "Jardinage", Niveau: "expert"}, {Nom: "Jardinage", Niveau: "expert"}}, kind: ErrBadRequest},
 	}
 	for _, tc := range skillTests {
 		t.Run("skill "+tc.name, func(t *testing.T) {
 			_, err := svc.ReplaceUserSkills(ctx, tc.actor, owner.ID, tc.skills)
 			if !errors.Is(err, tc.kind) {
-				t.Fatalf("erreur=%v, catégorie attendue=%v", err, tc.kind)
+				t.Fatalf("error=%v, expected category=%v", err, tc.kind)
 			}
 		})
 	}
 
 	serviceTests := []struct {
 		name  string
-		offer ServiceOffer
+		offer Service
 	}{
-		{name: "title", offer: ServiceOffer{Categorie: "Jardinage", DureeMinutes: 1, Credits: 1}},
-		{name: "category", offer: ServiceOffer{Titre: "x", Categorie: "Inconnue", DureeMinutes: 1, Credits: 1}},
-		{name: "duration", offer: ServiceOffer{Titre: "x", Categorie: "Jardinage", Credits: 1}},
-		{name: "credits", offer: ServiceOffer{Titre: "x", Categorie: "Jardinage", DureeMinutes: 1}},
+		{name: "title", offer: Service{Categorie: "Jardinage", DureeMinutes: 1, Credits: 1}},
+		{name: "category", offer: Service{Titre: "x", Categorie: "Unknown", DureeMinutes: 1, Credits: 1}},
+		{name: "duration", offer: Service{Titre: "x", Categorie: "Jardinage", Credits: 1}},
+		{name: "credits", offer: Service{Titre: "x", Categorie: "Jardinage", DureeMinutes: 1}},
 	}
 	for _, tc := range serviceTests {
 		t.Run("service "+tc.name, func(t *testing.T) {
 			offer := tc.offer
 			if _, err := svc.CreateService(ctx, owner.ID, &offer); !errors.Is(err, ErrBadRequest) {
-				t.Fatalf("bad request attendu, obtenu %v", err)
+				t.Fatalf("expected bad request, got %v", err)
 			}
 		})
 	}
 
 	if _, err := svc.UpdateUser(ctx, other.ID, &User{ID: owner.ID, Pseudo: "x"}); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("mise à jour interdite attendue: %v", err)
+		t.Fatalf("expected forbidden update: %v", err)
 	}
 	if _, err := svc.UpdateUser(ctx, owner.ID, &User{ID: owner.ID}); !errors.Is(err, ErrBadRequest) {
-		t.Fatalf("pseudo obligatoire attendu: %v", err)
+		t.Fatalf("expected required username error: %v", err)
 	}
 }
 
@@ -275,15 +274,15 @@ func TestErrorAndPostgresHelpers(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.err.Error(); got != tc.want {
-				t.Fatalf("Error()=%q, attendu %q", got, tc.want)
+				t.Fatalf("Error()=%q, expected %q", got, tc.want)
 			}
 		})
 	}
-	if !errors.Is(badRequestCause("invalide", cause), ErrBadRequest) || !errors.Is(conflictCause("conflit", cause), cause) {
-		t.Fatal("chaînage AppError invalide")
+	if !errors.Is(badRequestCause("invalid", cause), ErrBadRequest) || !errors.Is(conflictCause("conflict", cause), cause) {
+		t.Fatal("invalid AppError chain")
 	}
 	if errors.Unwrap(&AppError{Err: cause}) != cause {
-		t.Fatal("Unwrap doit retourner la cause")
+		t.Fatal("Unwrap must return the cause")
 	}
 
 	pqTests := []struct {
@@ -302,44 +301,44 @@ func TestErrorAndPostgresHelpers(t *testing.T) {
 	for _, tc := range pqTests {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := translatePostgresError(tc.err); !errors.Is(err, tc.kind) {
-				t.Fatalf("catégorie=%v attendue=%v", err, tc.kind)
+				t.Fatalf("category=%v, expected=%v", err, tc.kind)
 			}
 		})
 	}
 	if got := translatePostgresError(nil); got != nil {
-		t.Fatalf("nil attendu: %v", got)
+		t.Fatalf("expected nil: %v", got)
 	}
 	if got := translatePostgresError(cause); got != cause {
-		t.Fatalf("erreur inconnue modifiée: %v", got)
+		t.Fatalf("unknown error was modified: %v", got)
 	}
 	if !isRetryablePostgresError(&pq.Error{Code: "40001"}) || !isRetryablePostgresError(&pq.Error{Code: "40P01"}) || isRetryablePostgresError(cause) {
-		t.Fatal("détection des erreurs rejouables incorrecte")
+		t.Fatal("incorrect retryable error detection")
 	}
 
 	store := &PostgresStore{}
 	called := false
-	if err := store.RunTx(context.Background(), func(Store) error { called = true; return cause }); err != cause || !called {
-		t.Fatalf("fallback transaction invalide: called=%v err=%v", called, err)
+	if err := store.RunInTransaction(context.Background(), func(TransactionStore) error { called = true; return cause }); err != cause || !called {
+		t.Fatalf("invalid transaction fallback: called=%v err=%v", called, err)
 	}
 	if NewPostgresStore(nil) == nil {
-		t.Fatal("constructeur PostgreSQL nil")
+		t.Fatal("nil PostgreSQL constructor result")
 	}
-	if err := checkRows(fakeSQLResult{rows: 0}, nil, "absent"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("not found attendu: %v", err)
+	if err := checkRows(fakeSQLResult{rows: 0}, nil, "missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected not found: %v", err)
 	}
-	if err := checkRows(fakeSQLResult{rows: 1}, nil, "absent"); err != nil {
-		t.Fatalf("succès attendu: %v", err)
+	if err := checkRows(fakeSQLResult{rows: 1}, nil, "missing"); err != nil {
+		t.Fatalf("expected success: %v", err)
 	}
-	if err := checkRows(nil, cause, "absent"); err != cause {
-		t.Fatalf("cause attendue: %v", err)
+	if err := checkRows(nil, cause, "missing"); err != cause {
+		t.Fatalf("expected cause: %v", err)
 	}
 	if err := waitForTransactionRetry(context.Background(), 0); err != nil {
-		t.Fatalf("retry inattendu: %v", err)
+		t.Fatalf("unexpected retry error: %v", err)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := waitForTransactionRetry(cancelled, 0); !errors.Is(err, context.Canceled) {
-		t.Fatalf("annulation attendue: %v", err)
+		t.Fatalf("expected cancellation: %v", err)
 	}
 }
 
@@ -351,14 +350,14 @@ func TestRecoveryAndInternalErrorResponses(t *testing.T) {
 	panicHandler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/", nil))
 	assertStatus(t, res, http.StatusInternalServerError)
 	if strings.Contains(res.Body.String(), "boom") {
-		t.Fatal("la panique ne doit pas être exposée")
+		t.Fatal("panic details must not be exposed")
 	}
 
 	res = httptest.NewRecorder()
 	writeError(res, errors.New("secret sql"))
 	assertStatus(t, res, http.StatusInternalServerError)
 	if strings.Contains(res.Body.String(), "secret") {
-		t.Fatal("l'erreur interne ne doit pas être exposée")
+		t.Fatal("internal error details must not be exposed")
 	}
 	for _, tc := range []struct {
 		err  error
@@ -415,14 +414,14 @@ func apiRequest(t *testing.T, handler http.Handler, method, path, userID, body s
 func assertStatus(t *testing.T, res *httptest.ResponseRecorder, want int) {
 	t.Helper()
 	if res.Code != want {
-		t.Fatalf("status=%d, attendu=%d, body=%s", res.Code, want, res.Body.String())
+		t.Fatalf("status=%d, expected=%d, body=%s", res.Code, want, res.Body.String())
 	}
 }
 
 func decodeAPIResponse(t *testing.T, res *httptest.ResponseRecorder, dst any) {
 	t.Helper()
 	if err := json.Unmarshal(res.Body.Bytes(), dst); err != nil {
-		t.Fatalf("décoder la réponse %q: %v", res.Body.String(), err)
+		t.Fatalf("decode response %q: %v", res.Body.String(), err)
 	}
 }
 

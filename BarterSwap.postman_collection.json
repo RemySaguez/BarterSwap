@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "BarterSwap API",
-    "description": "Collection Postman pour tester les fonctionnalités principales de l'API BarterSwap. Lance d'abord l'API avec docker compose up --build, puis exécute les requêtes dans l'ordre.",
+    "description": "Postman collection covering the main BarterSwap API features. Start the API with docker compose up --build, then run the requests in order.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -28,10 +28,10 @@
   ],
   "item": [
     {
-      "name": "01 - Utilisateurs",
+      "name": "01 - Users",
       "item": [
         {
-          "name": "Créer Alice",
+          "name": "Create Alice",
           "event": [
             {
               "listen": "test",
@@ -40,7 +40,7 @@
                   "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
                   "const body = pm.response.json();",
                   "pm.collectionVariables.set('alice_id', body.id);",
-                  "pm.test('Alice a 10 crédits', function () { pm.expect(body.credit_balance).to.eql(10); });"
+                  "pm.test('Alice has 10 credits', function () { pm.expect(body.credit_balance).to.eql(10); });"
                 ],
                 "type": "text/javascript"
               }
@@ -56,7 +56,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pseudo\": \"alice\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Propose de l'aide en jardinage\"\n}"
+              "raw": "{\n  \"pseudo\": \"alice\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Offers gardening help\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/users",
@@ -71,7 +71,7 @@
           }
         },
         {
-          "name": "Créer Bob",
+          "name": "Create Bob",
           "event": [
             {
               "listen": "test",
@@ -80,7 +80,7 @@
                   "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
                   "const body = pm.response.json();",
                   "pm.collectionVariables.set('bob_id', body.id);",
-                  "pm.test('Bob a 10 crédits', function () { pm.expect(body.credit_balance).to.eql(10); });"
+                  "pm.test('Bob has 10 credits', function () { pm.expect(body.credit_balance).to.eql(10); });"
                 ],
                 "type": "text/javascript"
               }
@@ -96,7 +96,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pseudo\": \"bob\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Cherche des services ponctuels\"\n}"
+              "raw": "{\n  \"pseudo\": \"bob\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Looking for occasional services\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/users",
@@ -111,7 +111,7 @@
           }
         },
         {
-          "name": "Erreur - Créer utilisateur sans pseudo",
+          "name": "Error - Create user without username",
           "event": [
             {
               "listen": "test",
@@ -148,7 +148,7 @@
           }
         },
         {
-          "name": "Voir profil Alice",
+          "name": "Get Alice profile",
           "event": [
             {
               "listen": "test",
@@ -177,7 +177,7 @@
           }
         },
         {
-          "name": "Modifier profil Alice",
+          "name": "Update Alice profile",
           "event": [
             {
               "listen": "test",
@@ -203,7 +203,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pseudo\": \"alice-jardin\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Disponible le week-end\"\n}"
+              "raw": "{\n  \"pseudo\": \"alice-garden\",\n  \"ville\": \"Lyon\",\n  \"bio\": \"Available on weekends\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/users/{{alice_id}}",
@@ -219,14 +219,14 @@
           }
         },
         {
-          "name": "Définir compétences Alice",
+          "name": "Set Alice skills",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Alice a une compétence Jardinage', function () { pm.expect(pm.response.json()[0].nom).to.eql('Jardinage'); });"
+                  "pm.test('Alice has the Gardening skill', function () { pm.expect(pm.response.json()[0].nom).to.eql('Jardinage'); });"
                 ],
                 "type": "text/javascript"
               }
@@ -263,7 +263,7 @@
           }
         },
         {
-          "name": "Lister compétences Alice",
+          "name": "List Alice skills",
           "event": [
             {
               "listen": "test",
@@ -298,7 +298,7 @@
       "name": "02 - Services",
       "item": [
         {
-          "name": "Créer service Jardinage",
+          "name": "Create gardening service",
           "event": [
             {
               "listen": "test",
@@ -307,7 +307,7 @@
                   "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
                   "const body = pm.response.json();",
                   "pm.collectionVariables.set('service_id', body.id);",
-                  "pm.test('Service actif', function () { pm.expect(body.actif).to.eql(true); });"
+                  "pm.test('Service is active', function () { pm.expect(body.actif).to.eql(true); });"
                 ],
                 "type": "text/javascript"
               }
@@ -327,7 +327,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titre\": \"Taille de haie\",\n  \"description\": \"Aide pour entretenir un petit jardin\",\n  \"categorie\": \"Jardinage\",\n  \"duree_minutes\": 60,\n  \"credits\": 3,\n  \"ville\": \"Lyon\"\n}"
+              "raw": "{\n  \"titre\": \"Hedge trimming\",\n  \"description\": \"Help maintaining a small garden\",\n  \"categorie\": \"Jardinage\",\n  \"duree_minutes\": 60,\n  \"credits\": 3,\n  \"ville\": \"Lyon\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/services",
@@ -342,7 +342,7 @@
           }
         },
         {
-          "name": "Erreur - Créer service sans compétence",
+          "name": "Error - Create service without owning the skill",
           "event": [
             {
               "listen": "test",
@@ -368,7 +368,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titre\": \"Cours de guitare\",\n  \"description\": \"Débutant accepté\",\n  \"categorie\": \"Musique\",\n  \"duree_minutes\": 45,\n  \"credits\": 2,\n  \"ville\": \"Lyon\"\n}"
+              "raw": "{\n  \"titre\": \"Guitar lesson\",\n  \"description\": \"Beginners welcome\",\n  \"categorie\": \"Musique\",\n  \"duree_minutes\": 45,\n  \"credits\": 2,\n  \"ville\": \"Lyon\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/services",
@@ -383,7 +383,7 @@
           }
         },
         {
-          "name": "Lister services",
+          "name": "List services",
           "event": [
             {
               "listen": "test",
@@ -411,7 +411,7 @@
           }
         },
         {
-          "name": "Filtrer services par catégorie",
+          "name": "Filter services by category",
           "event": [
             {
               "listen": "test",
@@ -445,7 +445,7 @@
           }
         },
         {
-          "name": "Rechercher services",
+          "name": "Search services",
           "event": [
             {
               "listen": "test",
@@ -479,7 +479,7 @@
           }
         },
         {
-          "name": "Voir détail service",
+          "name": "Get service details",
           "event": [
             {
               "listen": "test",
@@ -508,14 +508,14 @@
           }
         },
         {
-          "name": "Modifier service",
+          "name": "Update service",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Credits modifiés', function () { pm.expect(pm.response.json().credits).to.eql(4); });"
+                  "pm.test('Credits updated', function () { pm.expect(pm.response.json().credits).to.eql(4); });"
                 ],
                 "type": "text/javascript"
               }
@@ -535,7 +535,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"titre\": \"Taille de haie et conseils jardin\",\n  \"description\": \"Aide pour entretenir un petit jardin\",\n  \"categorie\": \"Jardinage\",\n  \"duree_minutes\": 75,\n  \"credits\": 4,\n  \"ville\": \"Lyon\",\n  \"actif\": true\n}"
+              "raw": "{\n  \"titre\": \"Hedge trimming and garden advice\",\n  \"description\": \"Help maintaining a small garden\",\n  \"categorie\": \"Jardinage\",\n  \"duree_minutes\": 75,\n  \"credits\": 4,\n  \"ville\": \"Lyon\",\n  \"actif\": true\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/services/{{service_id}}",
@@ -553,10 +553,10 @@
       ]
     },
     {
-      "name": "03 - Échanges",
+      "name": "03 - Exchanges",
       "item": [
         {
-          "name": "Erreur - Demander son propre service",
+          "name": "Error - Request own service",
           "event": [
             {
               "listen": "test",
@@ -597,7 +597,7 @@
           }
         },
         {
-          "name": "Créer demande d'échange",
+          "name": "Create exchange request",
           "event": [
             {
               "listen": "test",
@@ -606,7 +606,7 @@
                   "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
                   "const body = pm.response.json();",
                   "pm.collectionVariables.set('exchange_id', body.id);",
-                  "pm.test('Statut pending', function () { pm.expect(body.status).to.eql('pending'); });"
+                  "pm.test('Status is pending', function () { pm.expect(body.status).to.eql('pending'); });"
                 ],
                 "type": "text/javascript"
               }
@@ -641,7 +641,7 @@
           }
         },
         {
-          "name": "Erreur - Service déjà réservé",
+          "name": "Error - Service already reserved",
           "event": [
             {
               "listen": "test",
@@ -682,7 +682,7 @@
           }
         },
         {
-          "name": "Lister échanges de Bob",
+          "name": "List Bob exchanges",
           "event": [
             {
               "listen": "test",
@@ -715,7 +715,7 @@
           }
         },
         {
-          "name": "Voir échange",
+          "name": "Get exchange",
           "event": [
             {
               "listen": "test",
@@ -750,14 +750,14 @@
           }
         },
         {
-          "name": "Accepter échange",
+          "name": "Accept exchange",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Statut accepted', function () { pm.expect(pm.response.json().status).to.eql('accepted'); });"
+                  "pm.test('Status is accepted', function () { pm.expect(pm.response.json().status).to.eql('accepted'); });"
                 ],
                 "type": "text/javascript"
               }
@@ -786,14 +786,14 @@
           }
         },
         {
-          "name": "Terminer échange",
+          "name": "Complete exchange",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Statut completed', function () { pm.expect(pm.response.json().status).to.eql('completed'); });"
+                  "pm.test('Status is completed', function () { pm.expect(pm.response.json().status).to.eql('completed'); });"
                 ],
                 "type": "text/javascript"
               }
@@ -824,17 +824,17 @@
       ]
     },
     {
-      "name": "04 - Avis et statistiques",
+      "name": "04 - Reviews and statistics",
       "item": [
         {
-          "name": "Créer avis de Bob vers Alice",
+          "name": "Create Bob review for Alice",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
-                  "pm.test('Note 5', function () { pm.expect(pm.response.json().note).to.eql(5); });"
+                  "pm.test('Rating is 5', function () { pm.expect(pm.response.json().note).to.eql(5); });"
                 ],
                 "type": "text/javascript"
               }
@@ -854,7 +854,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": 5,\n  \"commentaire\": \"Très bon échange\"\n}"
+              "raw": "{\n  \"note\": 5,\n  \"commentaire\": \"Excellent exchange\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/exchanges/{{exchange_id}}/review",
@@ -871,7 +871,7 @@
           }
         },
         {
-          "name": "Erreur - Avis en doublon",
+          "name": "Error - Duplicate review",
           "event": [
             {
               "listen": "test",
@@ -897,7 +897,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"note\": 4,\n  \"commentaire\": \"Deuxième avis impossible\"\n}"
+              "raw": "{\n  \"note\": 4,\n  \"commentaire\": \"A second review is not allowed\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/exchanges/{{exchange_id}}/review",
@@ -914,7 +914,7 @@
           }
         },
         {
-          "name": "Lister avis reçus par Alice",
+          "name": "List reviews received by Alice",
           "event": [
             {
               "listen": "test",
@@ -944,7 +944,7 @@
           }
         },
         {
-          "name": "Lister avis du service",
+          "name": "List service reviews",
           "event": [
             {
               "listen": "test",
@@ -981,7 +981,7 @@
               "script": {
                 "exec": [
                   "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
-                  "pm.test('Alice a une note moyenne', function () { pm.expect(pm.response.json().nb_avis).to.be.above(0); });"
+                  "pm.test('Alice has an average rating', function () { pm.expect(pm.response.json().nb_avis).to.be.above(0); });"
                 ],
                 "type": "text/javascript"
               }
@@ -1037,10 +1037,10 @@
       ]
     },
     {
-      "name": "05 - Nettoyage optionnel",
+      "name": "05 - Optional cleanup",
       "item": [
         {
-          "name": "Supprimer service",
+          "name": "Delete service",
           "event": [
             {
               "listen": "test",

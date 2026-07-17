@@ -2,44 +2,44 @@ openapi: 3.0.3
 info:
   title: BarterSwap API
   description: |
-    API d'échange de compétences entre particuliers avec un système de crédits-temps.
+    Skill exchange API using time credits instead of money.
 
-    - 10 crédits de bienvenue à la création d'un compte
-    - Les crédits sont bloqués à l'acceptation d'un échange
-    - Les crédits sont transférés à la complétion
-    - Les crédits sont remboursés en cas d'annulation d'un échange accepté
+    - 10 welcome credits are granted when an account is created
+    - Credits are reserved when an exchange is accepted
+    - Credits are transferred when an exchange is completed
+    - Credits are returned when an accepted exchange is cancelled
 
-    Authentification simple via le header `X-User-ID` sur les routes protégées.
+    Protected routes use the simple `X-User-ID` header.
   version: 1.0.0
   contact:
     name: BarterSwap
 
 servers:
   - url: http://localhost:8080
-    description: Développement local
+    description: Local development
 
 tags:
-  - name: Système
-  - name: Utilisateurs
+  - name: System
+  - name: Users
   - name: Services
-  - name: Échanges
-  - name: Avis
+  - name: Exchanges
+  - name: Reviews
 
 paths:
   /health:
     get:
-      tags: [Système]
-      summary: Vérifier l'état de l'API
+      tags: [System]
+      summary: Check API health
       operationId: getHealth
       responses:
         "200":
-          description: API et base de données disponibles
+          description: API and database are available
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
         "503":
-          description: Base de données indisponible
+          description: Database is unavailable
           content:
             application/json:
               schema:
@@ -47,9 +47,9 @@ paths:
 
   /api/users:
     post:
-      tags: [Utilisateurs]
-      summary: Créer un compte
-      description: Attribue automatiquement 10 crédits de bienvenue.
+      tags: [Users]
+      summary: Create an account
+      description: Automatically grants 10 welcome credits.
       operationId: createUser
       requestBody:
         required: true
@@ -59,7 +59,7 @@ paths:
               $ref: "#/components/schemas/CreateUserRequest"
       responses:
         "201":
-          description: Compte créé
+          description: Account created
           content:
             application/json:
               schema:
@@ -71,12 +71,12 @@ paths:
     parameters:
       - $ref: "#/components/parameters/UserId"
     get:
-      tags: [Utilisateurs]
-      summary: Profil public d'un utilisateur
+      tags: [Users]
+      summary: Get a public user profile
       operationId: getUser
       responses:
         "200":
-          description: Profil utilisateur
+          description: User profile
           content:
             application/json:
               schema:
@@ -84,8 +84,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     put:
-      tags: [Utilisateurs]
-      summary: Modifier son profil
+      tags: [Users]
+      summary: Update the authenticated user's profile
       operationId: updateUser
       security:
         - UserId: []
@@ -97,7 +97,7 @@ paths:
               $ref: "#/components/schemas/UpdateUserRequest"
       responses:
         "200":
-          description: Profil mis à jour
+          description: Profile updated
           content:
             application/json:
               schema:
@@ -115,12 +115,12 @@ paths:
     parameters:
       - $ref: "#/components/parameters/UserId"
     get:
-      tags: [Utilisateurs]
-      summary: Compétences d'un utilisateur
+      tags: [Users]
+      summary: List a user's skills
       operationId: getUserSkills
       responses:
         "200":
-          description: Liste des compétences
+          description: Skill list
           content:
             application/json:
               schema:
@@ -130,9 +130,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     put:
-      tags: [Utilisateurs]
-      summary: Définir ses compétences
-      description: Remplace l'ensemble des compétences existantes.
+      tags: [Users]
+      summary: Replace the authenticated user's skills
+      description: Replaces the complete existing skill list.
       operationId: replaceUserSkills
       security:
         - UserId: []
@@ -146,7 +146,7 @@ paths:
                 $ref: "#/components/schemas/Skill"
       responses:
         "200":
-          description: Compétences mises à jour
+          description: Skills updated
           content:
             application/json:
               schema:
@@ -166,12 +166,12 @@ paths:
     parameters:
       - $ref: "#/components/parameters/UserId"
     get:
-      tags: [Avis]
-      summary: Avis reçus par un utilisateur
+      tags: [Reviews]
+      summary: List reviews received by a user
       operationId: listUserReviews
       responses:
         "200":
-          description: Liste des avis
+          description: Review list
           content:
             application/json:
               schema:
@@ -185,12 +185,12 @@ paths:
     parameters:
       - $ref: "#/components/parameters/UserId"
     get:
-      tags: [Utilisateurs]
-      summary: Statistiques d'un utilisateur
+      tags: [Users]
+      summary: Get user statistics
       operationId: getUserStats
       responses:
         "200":
-          description: Statistiques calculées
+          description: Calculated statistics
           content:
             application/json:
               schema:
@@ -201,7 +201,7 @@ paths:
   /api/services:
     get:
       tags: [Services]
-      summary: Liste des services actifs
+      summary: List active service offers
       operationId: listServices
       parameters:
         - name: categorie
@@ -218,7 +218,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Services filtrés côté serveur
+          description: Service offers filtered on the server
           content:
             application/json:
               schema:
@@ -229,7 +229,7 @@ paths:
           $ref: "#/components/responses/BadRequest"
     post:
       tags: [Services]
-      summary: Créer une annonce
+      summary: Create a service offer
       operationId: createService
       security:
         - UserId: []
@@ -241,7 +241,7 @@ paths:
               $ref: "#/components/schemas/CreateServiceRequest"
       responses:
         "201":
-          description: Service créé
+          description: Service offer created
           content:
             application/json:
               schema:
@@ -258,11 +258,11 @@ paths:
       - $ref: "#/components/parameters/ServiceId"
     get:
       tags: [Services]
-      summary: Détail d'un service
+      summary: Get a service offer
       operationId: getService
       responses:
         "200":
-          description: Service trouvé
+          description: Service offer found
           content:
             application/json:
               schema:
@@ -271,7 +271,7 @@ paths:
           $ref: "#/components/responses/NotFound"
     put:
       tags: [Services]
-      summary: Modifier son annonce
+      summary: Replace a service offer
       operationId: updateService
       security:
         - UserId: []
@@ -283,7 +283,7 @@ paths:
               $ref: "#/components/schemas/UpdateServiceRequest"
       responses:
         "200":
-          description: Service mis à jour
+          description: Service offer updated
           content:
             application/json:
               schema:
@@ -300,13 +300,13 @@ paths:
           $ref: "#/components/responses/Conflict"
     delete:
       tags: [Services]
-      summary: Désactiver son annonce
+      summary: Deactivate a service offer
       operationId: deleteService
       security:
         - UserId: []
       responses:
         "200":
-          description: Annonce désactivée
+          description: Service offer deactivated
           content:
             application/json:
               schema:
@@ -324,12 +324,12 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ServiceId"
     get:
-      tags: [Avis]
-      summary: Avis liés à un service
+      tags: [Reviews]
+      summary: List reviews linked to a service
       operationId: listServiceReviews
       responses:
         "200":
-          description: Liste des avis
+          description: Review list
           content:
             application/json:
               schema:
@@ -341,8 +341,8 @@ paths:
 
   /api/exchanges:
     get:
-      tags: [Échanges]
-      summary: Lister ses échanges
+      tags: [Exchanges]
+      summary: List the authenticated user's exchanges
       operationId: listExchanges
       security:
         - UserId: []
@@ -353,7 +353,7 @@ paths:
             $ref: "#/components/schemas/ExchangeStatus"
       responses:
         "200":
-          description: Échanges envoyés et reçus
+          description: Sent and received exchanges
           content:
             application/json:
               schema:
@@ -367,8 +367,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     post:
-      tags: [Échanges]
-      summary: Créer une demande d'échange
+      tags: [Exchanges]
+      summary: Request an exchange
       operationId: createExchange
       security:
         - UserId: []
@@ -380,7 +380,7 @@ paths:
               $ref: "#/components/schemas/CreateExchangeRequest"
       responses:
         "201":
-          description: Demande créée
+          description: Exchange request created
           content:
             application/json:
               schema:
@@ -398,14 +398,14 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     get:
-      tags: [Échanges]
-      summary: Détail d'un échange
+      tags: [Exchanges]
+      summary: Get an exchange
       operationId: getExchange
       security:
         - UserId: []
       responses:
         "200":
-          description: Échange visible par les participants
+          description: Exchange visible to its participants
           content:
             application/json:
               schema:
@@ -421,15 +421,15 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     put:
-      tags: [Échanges]
-      summary: Accepter une demande
-      description: Bloque les crédits du demandeur.
+      tags: [Exchanges]
+      summary: Accept a pending exchange
+      description: Reserves the requester's credits.
       operationId: acceptExchange
       security:
         - UserId: []
       responses:
         "200":
-          description: Échange accepté
+          description: Exchange accepted
           content:
             application/json:
               schema:
@@ -447,14 +447,14 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     put:
-      tags: [Échanges]
-      summary: Refuser une demande
+      tags: [Exchanges]
+      summary: Reject a pending exchange
       operationId: rejectExchange
       security:
         - UserId: []
       responses:
         "200":
-          description: Échange refusé
+          description: Exchange rejected
           content:
             application/json:
               schema:
@@ -472,15 +472,15 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     put:
-      tags: [Échanges]
-      summary: Marquer un échange comme terminé
-      description: Transfère les crédits à l'offreur.
+      tags: [Exchanges]
+      summary: Complete an accepted exchange
+      description: Transfers the credits to the service owner.
       operationId: completeExchange
       security:
         - UserId: []
       responses:
         "200":
-          description: Échange terminé
+          description: Exchange completed
           content:
             application/json:
               schema:
@@ -498,15 +498,15 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     put:
-      tags: [Échanges]
-      summary: Annuler un échange
-      description: Rembourse les crédits bloqués si l'échange était accepté.
+      tags: [Exchanges]
+      summary: Cancel a pending or accepted exchange
+      description: Returns reserved credits only when the exchange was accepted.
       operationId: cancelExchange
       security:
         - UserId: []
       responses:
         "200":
-          description: Échange annulé
+          description: Exchange cancelled
           content:
             application/json:
               schema:
@@ -524,8 +524,8 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ExchangeId"
     post:
-      tags: [Avis]
-      summary: Donner un avis sur un échange terminé
+      tags: [Reviews]
+      summary: Review a completed exchange
       operationId: createReview
       security:
         - UserId: []
@@ -537,7 +537,7 @@ paths:
               $ref: "#/components/schemas/CreateReviewRequest"
       responses:
         "201":
-          description: Avis enregistré
+          description: Review recorded
           content:
             application/json:
               schema:
@@ -557,7 +557,7 @@ components:
       type: apiKey
       in: header
       name: X-User-ID
-      description: Identifiant numérique de l'utilisateur authentifié.
+      description: Numeric identifier of the authenticated user.
 
   parameters:
     UserId:
@@ -584,31 +584,31 @@ components:
 
   responses:
     BadRequest:
-      description: Requête invalide
+      description: Invalid request
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
-      description: Header X-User-ID manquant ou invalide
+      description: Missing or invalid X-User-ID header
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Forbidden:
-      description: Accès refusé
+      description: Access denied
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     NotFound:
-      description: Ressource introuvable
+      description: Resource not found
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Conflict:
-      description: Conflit avec l'état actuel
+      description: Conflict with the current state
       content:
         application/json:
           schema:
