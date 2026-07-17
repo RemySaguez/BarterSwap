@@ -17,11 +17,28 @@ import (
 func TestAPICompleteWorkflow(t *testing.T) {
 	handler := NewAPI(NewBarterService(newMemoryStore()))
 
+	res := apiRequest(t, handler, http.MethodGet, "/health", "", "")
+	assertStatus(t, res, http.StatusOK)
+	if !strings.Contains(res.Body.String(), `"status":"ok"`) {
+		t.Fatalf("health inattendu: %s", res.Body.String())
+	}
+
+	res = apiRequest(t, handler, http.MethodGet, "/docs", "", "")
+	assertStatus(t, res, http.StatusOK)
+	if !strings.Contains(res.Body.String(), "BarterSwap API") {
+		t.Fatalf("docs inattendus: %s", res.Body.String())
+	}
+	res = apiRequest(t, handler, http.MethodGet, "/openapi.yaml", "", "")
+	assertStatus(t, res, http.StatusOK)
+	if !strings.Contains(res.Body.String(), "openapi: 3.0.3") {
+		t.Fatalf("openapi inattendu: %s", res.Body.String())
+	}
+
 	owner := apiCreateUser(t, handler, "owner")
 	requester := apiCreateUser(t, handler, "requester")
 	outsider := apiCreateUser(t, handler, "outsider")
 
-	res := apiRequest(t, handler, http.MethodGet, "/api/users/1", "", "")
+	res = apiRequest(t, handler, http.MethodGet, "/api/users/1", "", "")
 	assertStatus(t, res, http.StatusOK)
 	res = apiRequest(t, handler, http.MethodPut, "/api/users/1", "1", `{"pseudo":"owner2","bio":"bio","ville":"Lyon"}`)
 	assertStatus(t, res, http.StatusOK)

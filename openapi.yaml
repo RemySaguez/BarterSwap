@@ -1,0 +1,862 @@
+openapi: 3.0.3
+info:
+  title: BarterSwap API
+  description: |
+    API d'échange de compétences entre particuliers avec un système de crédits-temps.
+
+    - 10 crédits de bienvenue à la création d'un compte
+    - Les crédits sont bloqués à l'acceptation d'un échange
+    - Les crédits sont transférés à la complétion
+    - Les crédits sont remboursés en cas d'annulation d'un échange accepté
+
+    Authentification simple via le header `X-User-ID` sur les routes protégées.
+  version: 1.0.0
+  contact:
+    name: BarterSwap
+
+servers:
+  - url: http://localhost:8080
+    description: Développement local
+
+tags:
+  - name: Système
+  - name: Utilisateurs
+  - name: Services
+  - name: Échanges
+  - name: Avis
+
+paths:
+  /health:
+    get:
+      tags: [Système]
+      summary: Vérifier l'état de l'API
+      operationId: getHealth
+      responses:
+        "200":
+          description: API et base de données disponibles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Base de données indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /api/users:
+    post:
+      tags: [Utilisateurs]
+      summary: Créer un compte
+      description: Attribue automatiquement 10 crédits de bienvenue.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Compte créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Utilisateurs]
+      summary: Profil public d'un utilisateur
+      operationId: getUser
+      responses:
+        "200":
+          description: Profil utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Utilisateurs]
+      summary: Modifier son profil
+      operationId: updateUser
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/users/{id}/skills:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Utilisateurs]
+      summary: Compétences d'un utilisateur
+      operationId: getUserSkills
+      responses:
+        "200":
+          description: Liste des compétences
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Skill"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Utilisateurs]
+      summary: Définir ses compétences
+      description: Remplace l'ensemble des compétences existantes.
+      operationId: replaceUserSkills
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Skill"
+      responses:
+        "200":
+          description: Compétences mises à jour
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Skill"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/users/{id}/reviews:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Avis]
+      summary: Avis reçus par un utilisateur
+      operationId: listUserReviews
+      responses:
+        "200":
+          description: Liste des avis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/users/{id}/stats:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Utilisateurs]
+      summary: Statistiques d'un utilisateur
+      operationId: getUserStats
+      responses:
+        "200":
+          description: Statistiques calculées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStats"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services:
+    get:
+      tags: [Services]
+      summary: Liste des services actifs
+      operationId: listServices
+      parameters:
+        - name: categorie
+          in: query
+          schema:
+            $ref: "#/components/schemas/ServiceCategory"
+        - name: ville
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Services filtrés côté serveur
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServiceOffer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+    post:
+      tags: [Services]
+      summary: Créer une annonce
+      operationId: createService
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateServiceRequest"
+      responses:
+        "201":
+          description: Service créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceOffer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ServiceId"
+    get:
+      tags: [Services]
+      summary: Détail d'un service
+      operationId: getService
+      responses:
+        "200":
+          description: Service trouvé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceOffer"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Services]
+      summary: Modifier son annonce
+      operationId: updateService
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateServiceRequest"
+      responses:
+        "200":
+          description: Service mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceOffer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Services]
+      summary: Désactiver son annonce
+      operationId: deleteService
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Annonce désactivée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/services/{id}/reviews:
+    parameters:
+      - $ref: "#/components/parameters/ServiceId"
+    get:
+      tags: [Avis]
+      summary: Avis liés à un service
+      operationId: listServiceReviews
+      responses:
+        "200":
+          description: Liste des avis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges:
+    get:
+      tags: [Échanges]
+      summary: Lister ses échanges
+      operationId: listExchanges
+      security:
+        - UserId: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ExchangeStatus"
+      responses:
+        "200":
+          description: Échanges envoyés et reçus
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Échanges]
+      summary: Créer une demande d'échange
+      operationId: createExchange
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExchangeRequest"
+      responses:
+        "201":
+          description: Demande créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/exchanges/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    get:
+      tags: [Échanges]
+      summary: Détail d'un échange
+      operationId: getExchange
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Échange visible par les participants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges/{id}/accept:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    put:
+      tags: [Échanges]
+      summary: Accepter une demande
+      description: Bloque les crédits du demandeur.
+      operationId: acceptExchange
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Échange accepté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges/{id}/reject:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    put:
+      tags: [Échanges]
+      summary: Refuser une demande
+      operationId: rejectExchange
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Échange refusé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges/{id}/complete:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    put:
+      tags: [Échanges]
+      summary: Marquer un échange comme terminé
+      description: Transfère les crédits à l'offreur.
+      operationId: completeExchange
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Échange terminé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    put:
+      tags: [Échanges]
+      summary: Annuler un échange
+      description: Rembourse les crédits bloqués si l'échange était accepté.
+      operationId: cancelExchange
+      security:
+        - UserId: []
+      responses:
+        "200":
+          description: Échange annulé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exchange"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/exchanges/{id}/review:
+    parameters:
+      - $ref: "#/components/parameters/ExchangeId"
+    post:
+      tags: [Avis]
+      summary: Donner un avis sur un échange terminé
+      operationId: createReview
+      security:
+        - UserId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: Avis enregistré
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    UserId:
+      type: apiKey
+      in: header
+      name: X-User-ID
+      description: Identifiant numérique de l'utilisateur authentifié.
+
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ServiceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ExchangeId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Header X-User-ID manquant ou invalide
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Accès refusé
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Conflit avec l'état actuel
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        error:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    DeleteStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          example: deleted
+
+    SkillLevel:
+      type: string
+      enum: [débutant, intermédiaire, expert]
+
+    ServiceCategory:
+      type: string
+      enum:
+        - Informatique
+        - Jardinage
+        - Bricolage
+        - Cuisine
+        - Musique
+        - Langues
+        - Sport
+        - Tutorat
+        - Déménagement
+        - Photographie
+        - Animalier
+        - Couture
+        - Autre
+
+    ExchangeStatus:
+      type: string
+      enum: [pending, accepted, rejected, cancelled, completed]
+
+    Skill:
+      type: object
+      required: [nom, niveau]
+      properties:
+        nom:
+          $ref: "#/components/schemas/ServiceCategory"
+        niveau:
+          $ref: "#/components/schemas/SkillLevel"
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        pseudo:
+          type: string
+        bio:
+          type: string
+        ville:
+          type: string
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        credit_balance:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    CreateUserRequest:
+      type: object
+      required: [pseudo]
+      properties:
+        pseudo:
+          type: string
+        bio:
+          type: string
+        ville:
+          type: string
+
+    UpdateUserRequest:
+      type: object
+      required: [pseudo]
+      properties:
+        pseudo:
+          type: string
+        bio:
+          type: string
+        ville:
+          type: string
+
+    ServiceOffer:
+      type: object
+      properties:
+        id:
+          type: integer
+        provider_id:
+          type: integer
+        titre:
+          type: string
+        description:
+          type: string
+        categorie:
+          $ref: "#/components/schemas/ServiceCategory"
+        duree_minutes:
+          type: integer
+        credits:
+          type: integer
+        ville:
+          type: string
+        actif:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    CreateServiceRequest:
+      type: object
+      required: [titre, categorie, duree_minutes, credits]
+      properties:
+        titre:
+          type: string
+        description:
+          type: string
+        categorie:
+          $ref: "#/components/schemas/ServiceCategory"
+        duree_minutes:
+          type: integer
+          minimum: 1
+        credits:
+          type: integer
+          minimum: 1
+        ville:
+          type: string
+
+    UpdateServiceRequest:
+      type: object
+      required: [titre, categorie, duree_minutes, credits]
+      properties:
+        titre:
+          type: string
+        description:
+          type: string
+        categorie:
+          $ref: "#/components/schemas/ServiceCategory"
+        duree_minutes:
+          type: integer
+          minimum: 1
+        credits:
+          type: integer
+          minimum: 1
+        ville:
+          type: string
+        actif:
+          type: boolean
+
+    Exchange:
+      type: object
+      properties:
+        id:
+          type: integer
+        service_id:
+          type: integer
+        requester_id:
+          type: integer
+        owner_id:
+          type: integer
+        status:
+          $ref: "#/components/schemas/ExchangeStatus"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateExchangeRequest:
+      type: object
+      required: [service_id]
+      properties:
+        service_id:
+          type: integer
+          minimum: 1
+
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+        exchange_id:
+          type: integer
+        author_id:
+          type: integer
+        target_id:
+          type: integer
+        note:
+          type: integer
+          minimum: 1
+          maximum: 5
+        commentaire:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CreateReviewRequest:
+      type: object
+      required: [note]
+      properties:
+        note:
+          type: integer
+          minimum: 1
+          maximum: 5
+        commentaire:
+          type: string
+
+    UserStats:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        services_actifs:
+          type: integer
+        echanges_completes:
+          type: integer
+        credit_balance:
+          type: integer
+        note_moyenne:
+          type: number
+          format: float
+        nb_avis:
+          type: integer
+        total_gagne:
+          type: integer
+        total_depense:
+          type: integer

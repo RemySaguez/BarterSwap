@@ -12,10 +12,12 @@ import (
 	"time"
 )
 
+// API expose les routes HTTP de BarterSwap.
 type API struct {
 	service *BarterService
 }
 
+// NewAPI construit le routeur HTTP avec les middlewares de journalisation, CORS, auth et recovery.
 func NewAPI(service *BarterService) http.Handler {
 	api := &API{service: service}
 	mux := http.NewServeMux()
@@ -25,10 +27,33 @@ func NewAPI(service *BarterService) http.Handler {
 	mux.HandleFunc("/api/services/", api.serviceByID)
 	mux.HandleFunc("/api/exchanges", api.exchanges)
 	mux.HandleFunc("/api/exchanges/", api.exchangeByID)
+	mux.HandleFunc("/health", api.health)
+	registerDocsRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, notFound("route introuvable"))
 	})
 	return recoverMiddleware(corsMiddleware(loggingMiddleware(authMiddleware(mux))))
+}
+
+func (api *API) health(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/health" {
+		writeError(w, notFound("route introuvable"))
+		return
+	}
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	ctx, cancel := withTimeout(r.Context())
+	defer cancel()
+	if err := api.service.Health(ctx); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"status": "unhealthy",
+			"error":  "base de données indisponible",
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (api *API) users(w http.ResponseWriter, r *http.Request) {

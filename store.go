@@ -2,6 +2,7 @@ package main
 
 import "context"
 
+// Store définit le contrat de persistance utilisé par la couche métier.
 type Store interface {
 	RunTx(ctx context.Context, fn func(Store) error) error
 
@@ -33,4 +34,6 @@ type Store interface {
 	HasReviewByAuthor(ctx context.Context, exchangeID int, authorID int) (bool, error)
 
 	UserStats(ctx context.Context, userID int) (*UserStats, error)
+
+	Ping(ctx context.Context) error
 }
